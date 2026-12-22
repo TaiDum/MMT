@@ -16,7 +16,7 @@ FastAPI kiểm tra tệp, giải mã và gọi YOLO trong cùng tiến trình. �
 
 ## 2. Chứng minh có hai kết nối trong Docker
 
-Khi chạy `./scripts/demo.sh network`, máy thử chỉ công bố cổng `8080` qua địa chỉ loopback. `8000/tcp` trong kết quả `compose ps` là cổng nội bộ. Trong container frontend, DNS của Docker ở `127.0.0.11` phân giải `backend` thành `172.18.0.2`. Frontend có địa chỉ `172.18.0.3`. Các IP có thể đổi khi tạo lại mạng, nên Nginx dùng tên dịch vụ.
+Khi chạy `sh scripts/demo.sh network`, máy thử chỉ công bố cổng `8080` qua địa chỉ loopback. `8000/tcp` trong kết quả `compose ps` là cổng nội bộ. Trong container frontend, DNS của Docker ở `127.0.0.11` phân giải `backend` thành `172.18.0.2`. Frontend có địa chỉ `172.18.0.3`. Các IP có thể đổi khi tạo lại mạng, nên Nginx dùng tên dịch vụ.
 
 [Log rút gọn của lần thử trên trình duyệt](measurements/browser.log) cho thấy:
 
@@ -44,9 +44,9 @@ Nginx nhận yêu cầu thứ nhất rồi mở kết nối TCP riêng đến Fa
 
 ## 4. Cách trình bày khi bảo vệ
 
-1. Chạy `./scripts/demo.sh up` rồi `./scripts/demo.sh network`. Chỉ ra cổng trình duyệt dùng và địa chỉ của backend.
+1. Chạy `sh scripts/demo.sh up` rồi `sh scripts/demo.sh network`. Chỉ ra cổng trình duyệt dùng và địa chỉ của backend.
 2. Mở DevTools → **Network**, bấm **Thử ảnh mẫu** rồi **Nhận diện**. Phân biệt `GET` lấy ảnh mẫu và `POST` gửi ảnh lên. Xem mục **Headers**, **Payload**, **Response** và **Timing**.
-3. Chạy video mẫu. Đối chiếu kiểu phản hồi `video/mp4` với JSON của ảnh. Chạy `./scripts/demo.sh logs` để tìm hai dòng `POST` ở hai container.
+3. Chạy video mẫu. Đối chiếu kiểu phản hồi `video/mp4` với JSON của ảnh. Chạy `sh scripts/demo.sh logs` để tìm hai dòng `POST` ở hai container.
 4. Chạy `python3 scripts/check_demo.py` để lặp lại. Gửi nhầm định dạng trả `415`. Tệp MP4 rỗng trả `422`. Bản một container đã nhận clip 5 và 15 giây, từ chối clip 4 và 16 giây. Khi video đang xử lý, một yêu cầu nhận diện khác trả `429` trong khi `/api/health` vẫn trả `200`.
 
 ## 5. Khi truy cập qua Internet
