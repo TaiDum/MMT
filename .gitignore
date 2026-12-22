@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+.venv/
+.runtime/
+*.pt
+.env
+node_modules/
+dist/
+result.json
+yolo-ket-qua.mp4
