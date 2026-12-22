@@ -2,6 +2,14 @@
 
 YOLOv8 Nano phát hiện đối tượng trong ảnh hoặc video MP4 dài 5–15 giây. React gửi tệp đến FastAPI, mô hình chạy bằng CPU và trả kết quả có khung nhận diện.
 
+## Thử trực tuyến
+
+[Mở YOLO Lab trên Render](https://mmt-yolo-lab.onrender.com/) · [Kiểm tra API](https://mmt-yolo-lab.onrender.com/api/health)
+
+Chọn **Thử ảnh mẫu → Nhận diện** để xem khung và nhãn trên ảnh xe buýt. Để thử video, chọn **Video MP4 → Thử video mẫu → Nhận diện** rồi bấm phát ở khung kết quả. Khi thử qua Internet, clip mẫu dài 6 giây mất khoảng 60,4 giây để gửi, xử lý và tải kết quả về. Clip thử 15 giây mất khoảng 143 giây. Thời gian thực tế có thể thay đổi.
+
+Dịch vụ công khai dùng gói Free và có thể mất một lúc để khởi động lại sau thời gian không hoạt động. Chỉ gửi ảnh hoặc clip được phép chia sẻ. Nếu muốn dùng tệp riêng tư, hãy chạy trên máy cá nhân.
+
 ## Chạy nhanh từ VS Code trên Mac đã cấu hình
 
 Mở đúng thư mục `Documents/MMT`. Chọn **Terminal → New Terminal** rồi chạy:
