@@ -1,5 +1,7 @@
 # Triển khai YOLO Lab trên Render
 
+[Mở YOLO Lab](https://mmt-yolo-lab.onrender.com/) · [Kiểm tra API](https://mmt-yolo-lab.onrender.com/api/health) · [Xem kết quả đo](network-analysis.md)
+
 ## Cấu hình
 
 [render.yaml](../render.yaml) khai báo một Web Service Docker với `plan: free`, đường dẫn kiểm tra `/api/health` và tắt tự động triển khai khi có commit mới. Dùng [Blueprint của Render](https://render.com/docs/blueprint-spec) để đọc các trường này. Nếu dùng Dashboard để tạo dịch vụ thủ công, hãy chọn đúng gói Free trước khi xác nhận. Không nâng cấp tự động nếu tài nguyên không đủ.
@@ -19,12 +21,10 @@ Trong terminal thứ hai, thử `python3 scripts/check_demo.py http://127.0.0.1:
 
 ## Kiểm tra sau khi triển khai
 
-Đợi trạng thái **Live**. Đặt biến `BASE` bằng URL HTTPS hiển thị trong Dashboard, bỏ dấu `/` cuối URL. Các lệnh sau dùng chính hai tệp mẫu của dự án.
+Dịch vụ `mmt-yolo-lab` chạy trên Render Free từ nhánh `main` của kho riêng tư [TaiDum/MMT](https://github.com/TaiDum/MMT). Sau khi cập nhật mã ứng dụng, chọn **Manual Deploy → Deploy latest commit** trên trang dịch vụ và đợi trạng thái **Live**. Cấu hình Blueprint có thể được đồng bộ khi thay đổi `render.yaml`, nên hãy kiểm tra `plan: free` trước khi sửa tệp này. Các lệnh sau dùng chính hai tệp mẫu của dự án.
 
 ```sh
-printf 'URL HTTPS của dịch vụ: '
-read -r BASE
-BASE=${BASE%/}
+BASE=https://mmt-yolo-lab.onrender.com
 dig +short "${BASE#https://}"
 curl -fsS -i "$BASE/api/health"
 curl -fsS -o /dev/null -w 'DNS %{time_namelookup}s | TCP %{time_connect}s | TLS %{time_appconnect}s | TTFB %{time_starttransfer}s | total %{time_total}s\n' "$BASE/api/health"
