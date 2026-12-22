@@ -1,0 +1,85 @@
+{
+  "base_url": "http://127.0.0.1:10000",
+  "utc": "2026-12-22T15:04:05+00:00",
+  "page": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "text/html; charset=utf-8",
+    "size_upload": 0,
+    "size_download": 476,
+    "time_starttransfer": 0.041904,
+    "time_total": 0.042065
+  },
+  "health": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 0,
+    "size_download": 36,
+    "time_starttransfer": 0.005343,
+    "time_total": 0.00547
+  },
+  "image": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 311876,
+    "time_starttransfer": 0.294674,
+    "time_total": 0.295315,
+    "labels": {
+      "bus": 1,
+      "person": 4
+    },
+    "inference_ms": 254.3,
+    "size": [
+      810,
+      1080
+    ]
+  },
+  "video": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "video/mp4",
+    "size_upload": 761863,
+    "size_download": 755728,
+    "time_starttransfer": 7.054174,
+    "time_total": 7.060662,
+    "codec": "h264",
+    "fps": 10.0,
+    "seconds": 6.0,
+    "frames": 60,
+    "size": [
+      480,
+      640
+    ],
+    "audio": 0
+  },
+  "invalid_image": {
+    "http_code": "415",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 761863,
+    "size_download": 74,
+    "time_starttransfer": 0.043562,
+    "time_total": 0.043765
+  },
+  "invalid_video": {
+    "http_code": "415",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 41,
+    "time_starttransfer": 0.002596,
+    "time_total": 0.00281
+  },
+  "empty_video": {
+    "http_code": "422",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 173,
+    "size_download": 32,
+    "time_starttransfer": 0.002141,
+    "time_total": 0.002254
+  }
+}

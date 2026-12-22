@@ -1,0 +1,4 @@
+backend-1  | INFO:     172.18.0.3:36824 - "POST /api/detect/image HTTP/1.0" 200 OK
+backend-1  | INFO:     172.18.0.3:36830 - "POST /api/detect/video HTTP/1.0" 200 OK
+frontend-1  | 172.18.0.1 - - [22/Dec/2026:15:05:20 +0000] "POST /api/detect/image HTTP/1.1" 200 311876 "http://127.0.0.1:8080/" [user-agent]
+frontend-1  | 172.18.0.1 - - [22/Dec/2026:15:05:33 +0000] "POST /api/detect/video HTTP/1.1" 200 755728 "http://127.0.0.1:8080/" [user-agent]
