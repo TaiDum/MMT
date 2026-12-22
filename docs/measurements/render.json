@@ -1,0 +1,173 @@
+{
+  "base_url": "https://mmt-yolo-lab.onrender.com",
+  "utc": "2026-12-22T16:01:54+00:00",
+  "page": {
+    "http_code": "200",
+    "http_version": "2",
+    "content_type": "text/html; charset=utf-8",
+    "size_upload": 0,
+    "size_download": 476,
+    "time_starttransfer": 0.27251,
+    "time_total": 0.272719
+  },
+  "health": {
+    "http_code": "200",
+    "http_version": "2",
+    "content_type": "application/json",
+    "size_upload": 0,
+    "size_download": 36,
+    "time_starttransfer": 0.86348,
+    "time_total": 0.863716
+  },
+  "image": {
+    "http_code": "200",
+    "http_version": "2",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 314128,
+    "time_starttransfer": 2.225431,
+    "time_total": 2.464546,
+    "labels": {
+      "bus": 1,
+      "person": 4,
+      "stop sign": 1
+    },
+    "inference_ms": 1399.4,
+    "size": [
+      810,
+      1080
+    ]
+  },
+  "video": {
+    "http_code": "200",
+    "http_version": "2",
+    "content_type": "video/mp4",
+    "size_upload": 761863,
+    "size_download": 773645,
+    "time_starttransfer": 59.820503,
+    "time_total": 60.359716,
+    "codec": "h264",
+    "fps": 10.0,
+    "seconds": 6.0,
+    "frames": 60,
+    "size": [
+      480,
+      640
+    ],
+    "audio": 0
+  },
+  "invalid_image": {
+    "http_code": "415",
+    "http_version": "2",
+    "content_type": "application/json",
+    "size_upload": 761863,
+    "size_download": 74,
+    "time_starttransfer": 1.751921,
+    "time_total": 1.75231
+  },
+  "invalid_video": {
+    "http_code": "415",
+    "http_version": "2",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 41,
+    "time_starttransfer": 0.911959,
+    "time_total": 0.912359
+  },
+  "empty_video": {
+    "http_code": "422",
+    "http_version": "2",
+    "content_type": "application/json",
+    "size_upload": 173,
+    "size_download": 32,
+    "time_starttransfer": 0.359407,
+    "time_total": 0.359713
+  },
+  "dns_answers": [
+    "gcp-us-west1-1.origin.onrender.com.",
+    "gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.",
+    "216.24.57.16",
+    "216.24.57.18"
+  ],
+  "health_connection": {
+    "status": 200,
+    "protocol": "2",
+    "lookup_s": 0.023672,
+    "connect_s": 0.058528,
+    "tls_s": 0.103868,
+    "first_byte_s": 0.757016,
+    "total_s": 0.75718
+  },
+  "repeat_image_detections": [
+    {
+      "label": "bus",
+      "confidence": 0.8734,
+      "box": [
+        22.9,
+        231.3,
+        805.0,
+        756.8
+      ]
+    },
+    {
+      "label": "person",
+      "confidence": 0.8657,
+      "box": [
+        48.6,
+        398.6,
+        245.3,
+        902.7
+      ]
+    },
+    {
+      "label": "person",
+      "confidence": 0.8528,
+      "box": [
+        669.5,
+        392.2,
+        809.7,
+        877.0
+      ]
+    },
+    {
+      "label": "person",
+      "confidence": 0.8252,
+      "box": [
+        221.5,
+        405.8,
+        345.0,
+        857.5
+      ]
+    },
+    {
+      "label": "person",
+      "confidence": 0.2611,
+      "box": [
+        0.0,
+        550.5,
+        63.0,
+        873.4
+      ]
+    },
+    {
+      "label": "stop sign",
+      "confidence": 0.2551,
+      "box": [
+        0.1,
+        254.5,
+        32.6,
+        324.9
+      ]
+    }
+  ],
+  "long_video": {
+    "http_code": "200",
+    "http_version": "2",
+    "seconds": 15,
+    "codec": "h264",
+    "frames": 150,
+    "size_download": 2085760,
+    "time_total": 143.075078,
+    "input_bytes": 6250967
+  }
+}
