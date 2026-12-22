@@ -1,0 +1,15 @@
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location /api/ {
+        client_max_body_size 26m;
+        proxy_read_timeout 180s;
+        proxy_pass ${BACKEND_ORIGIN};
+    }
+}
