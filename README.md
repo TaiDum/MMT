@@ -7,18 +7,18 @@ YOLOv8 Nano phát hiện đối tượng trong ảnh hoặc video MP4 dài 5–1
 Mở đúng thư mục `Documents/MMT`. Chọn **Terminal → New Terminal** rồi chạy:
 
 ```sh
-./scripts/demo.sh up
+sh scripts/demo.sh up
 ```
 
 Mở <http://127.0.0.1:8080>. Chọn **Thử ảnh mẫu → Nhận diện**, sau đó **Video MP4 → Thử video mẫu → Nhận diện**. Clip mẫu dài 6 giây. Bấm phát khung **Kết quả YOLO** để xem video đã xử lý.
 
 | Lệnh | Tác dụng |
 |---|---|
-| `./scripts/demo.sh ps` | Xem trạng thái hai container |
-| `./scripts/demo.sh network` | Kiểm tra DNS và gọi API từ bên trong frontend |
-| `./scripts/demo.sh logs` | Xem yêu cầu đi qua Nginx và FastAPI |
-| `./scripts/demo.sh rebuild` | Build lại sau khi sửa mã |
-| `./scripts/demo.sh down` | Dừng hai container và máy ảo Lima riêng của dự án |
+| `sh scripts/demo.sh ps` | Xem trạng thái hai container |
+| `sh scripts/demo.sh network` | Kiểm tra DNS và gọi API từ bên trong frontend |
+| `sh scripts/demo.sh logs` | Xem yêu cầu đi qua Nginx và FastAPI |
+| `sh scripts/demo.sh rebuild` | Build lại sau khi sửa mã |
+| `sh scripts/demo.sh down` | Dừng hai container và máy ảo Lima riêng của dự án |
 | `python3 scripts/check_demo.py` | Thử trang web, API, hai mẫu và ba trường hợp tệp lỗi bằng curl |
 | `python3 scripts/check_demo.py --decode` | Kiểm tra thêm JPEG và giải mã cả 60 khung hình, cần môi trường Python có Pillow và PyAV |
 
