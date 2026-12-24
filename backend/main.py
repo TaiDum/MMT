@@ -33,6 +33,7 @@ if not 0.01 <= DEFAULT_CONF <= 1 or not (1 <= IMAGE_MB <= 10 and 1 <= VIDEO_MB <
 if ORIGIN and (not ORIGIN.startswith(("http://", "https://")) or "*" in ORIGIN or "/" in ORIGIN.split("://")[1]):
     raise ValueError("FRONTEND_ORIGIN cần một origin cụ thể")
 MAX_PIXELS = 16_000_000
+MAX_IMAGE_EDGE = 1600
 MODEL_NAME = os.getenv("MODEL_NAME", "yolov8n.pt")
 if MODEL_NAME not in ("yolov8n.pt", "yolov8s.pt"):
     raise ValueError("Chọn yolov8n.pt hoặc yolov8s.pt")
@@ -92,11 +93,19 @@ def health():
 def detect_image(model: YOLO, contents: bytes, confidence: float) -> ImageResult:
     try:
         with open_image(BytesIO(contents), formats=["JPEG", "PNG", "WEBP"]) as original:
-            if getattr(original, "is_animated", False):
-                raise HTTPException(415, "Chỉ hỗ trợ ảnh tĩnh JPG, PNG hoặc WebP.")
+            # Một số JPEG điện thoại chứa ảnh phụ (MPO). Khung đầu là ảnh chính.
+            if original.format == "MPO":
+                original.seek(0)
+            elif getattr(original, "is_animated", False):
+                raise HTTPException(415, "Ảnh động không được hỗ trợ. Hãy chọn một ảnh tĩnh JPG, PNG hoặc WebP.")
             if original.width * original.height > MAX_PIXELS:
                 raise HTTPException(413, "Ảnh vượt quá giới hạn 16 triệu pixel.")
-            image = ImageOps.exif_transpose(original).convert("RGB")
+            # Giảm RAM khi giải mã ảnh lớn trên máy chủ miễn phí.
+            if original.format in ("JPEG", "MPO") and max(original.size) >= 2 * MAX_IMAGE_EDGE:
+                original.draft("RGB", (max(1, original.width // 2), max(1, original.height // 2)))
+            original.thumbnail((MAX_IMAGE_EDGE, MAX_IMAGE_EDGE), Image.Resampling.LANCZOS)
+            ImageOps.exif_transpose(original, in_place=True)
+            image = original.convert("RGB")
     except Image.DecompressionBombError as error:
         raise HTTPException(413, "Ảnh vượt quá giới hạn 16 triệu pixel.") from error
     except (UnidentifiedImageError, OSError, ValueError) as error:
