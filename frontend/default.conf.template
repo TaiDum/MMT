@@ -7,6 +7,10 @@ server {
         try_files $uri $uri/ =404;
     }
 
+    location = /health {
+        proxy_pass ${BACKEND_ORIGIN};
+    }
+
     location /api/ {
         client_max_body_size 26m;
         proxy_read_timeout 180s;
