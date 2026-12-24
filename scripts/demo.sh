@@ -37,7 +37,7 @@ case "$action" in
     fi
     if command -v curl >/dev/null 2>&1; then
       curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
-        http://127.0.0.1:8080/api/health >/dev/null
+        http://127.0.0.1:8080/health >/dev/null
     fi
     echo "YOLO Lab đang chạy tại http://127.0.0.1:8080"
     ;;
@@ -47,8 +47,8 @@ case "$action" in
     compose ps
     echo "DNS bên trong frontend"
     compose exec -T frontend getent hosts backend
-    echo "Phản hồi từ http://backend:8000/api/health"
-    compose exec -T frontend wget -qO- http://backend:8000/api/health
+    echo "Phản hồi từ http://backend:8000/health"
+    compose exec -T frontend wget -qO- http://backend:8000/health
     echo
     ;;
   down)
