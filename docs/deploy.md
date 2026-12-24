@@ -1,40 +1,59 @@
-# Triển khai YOLO Lab trên Render
+# Triển khai miễn phí và khôi phục
 
-[Mở YOLO Lab](https://mmt-yolo-lab.onrender.com/) · [Kiểm tra API](https://mmt-yolo-lab.onrender.com/api/health) · [Xem kết quả đo](network-analysis.md)
+[React](https://mmt-yolo-web-taidum.onrender.com/) · [FastAPI](https://mmt-yolo-lab.onrender.com/docs) · [Health](https://mmt-yolo-lab.onrender.com/health) · [Cấu hình Blueprint](../render.yaml)
 
-## Cấu hình
+## Hai dịch vụ từ cùng kho
 
-[render.yaml](../render.yaml) khai báo một Web Service Docker với `plan: free`, đường dẫn kiểm tra `/api/health` và tắt tự động triển khai khi có commit mới. Dùng [Blueprint của Render](https://render.com/docs/blueprint-spec) để đọc các trường này. Nếu dùng Dashboard để tạo dịch vụ thủ công, hãy chọn đúng gói Free trước khi xác nhận. Không nâng cấp tự động nếu tài nguyên không đủ.
+Bản triển khai trên Render sử dụng duy nhất một Web Service **Free** và một Static Site miễn phí. Hai dịch vụ lấy mã từ nhánh `main` của kho GitHub riêng tư. Truy cập website không cần quyền đọc repo. Để xem bài nộp, giảng viên cần có quyền đọc repo.
 
-[Dockerfile](../Dockerfile) dùng chung mã nguồn cho hai cách chạy. Compose chọn hai giai đoạn `frontend` và `backend`. Render dùng giai đoạn cuối `cloud`, chép bản build của React vào `/app/static`. [cloud.py](../backend/cloud.py) phục vụ tệp tĩnh và API cùng một origin, chạy một yêu cầu nhận diện tại một thời điểm. Cổng lấy từ `PORT`, mặc định `10000` theo [hướng dẫn Web Services](https://render.com/docs/web-services).
+| Mục | API | Giao diện |
+|---|---|---|
+| Tên | `mmt-yolo-lab` | `mmt-yolo-web-taidum` |
+| Runtime | Docker, Dockerfile ở gốc, giai đoạn cloud | Static Site, thư mục gốc `frontend` |
+| Build | Docker build từ ngữ cảnh gốc | `npm ci && npm run build` |
+| Phục vụ | Uvicorn tại `0.0.0.0:$PORT` | Xuất bản `./dist` trong thư mục frontend |
+| Health check | `/health` | Thử GET trang và tải tài nguyên |
+| Tự triển khai | `autoDeployTrigger: commit` | `autoDeployTrigger: commit` |
 
-## Kiểm tra cục bộ
+## Cấu hình và phát hành
 
-Trên máy có Docker CLI và Docker Engine, chạy từ thư mục gốc:
+1. Với dự án đang chạy, mở Blueprint trong Render Dashboard và kiểm tra repo, nhánh, đường dẫn `render.yaml` và gói Free. Không cần tạo thêm dịch vụ. Nếu dựng lại trong một workspace khác, chọn New → Blueprint, cấp quyền GitHub chỉ cho kho dự án và kiểm tra danh sách tài nguyên trước khi đồng bộ.
+2. Đối chiếu biến ở mục Environment của từng dịch vụ với bảng bên dưới. Giá trị công khai được khai báo trong Blueprint để có thể tái lập. Dự án không cần token để suy luận. Nếu có khóa riêng trong tương lai, chỉ đặt ở backend qua Environment của Render, không ghi vào Git, log hoặc biến Vite.
+3. Tên miền có thể được Render thêm hậu tố khi dựng bản khác. Khi đó cập nhật **cả hai URL** theo tên miền thực, không thêm đường dẫn hay dấu / cuối origin, sau đó build lại frontend. CORS chỉ cho phép origin đã chọn.
+4. Khi thay đổi được đưa vào `main`, Render tự triển khai lại. Nếu tệp Blueprint thay đổi, xem quá trình đồng bộ trong trang Blueprint. Kiểm tra SHA và trạng thái Deployed của cả hai dịch vụ. Không cần GitHub Actions.
+5. Mở website và gọi health, thử trực tiếp API lẫn giao diện. Trang web do Static Site phục vụ. Địa chỉ gốc của backend chuyển hướng sang Static Site, còn `/docs`, `/health` và `/api/*` vẫn do FastAPI phục vụ.
+
+| Biến | Giá trị đang dùng | Ý nghĩa |
+|---|---|---|
+| `FRONTEND_ORIGIN` | `https://mmt-yolo-web-taidum.onrender.com` | Origin duy nhất được phép đọc phản hồi ở backend. |
+| `MODEL_NAME` | `yolov8n.pt` | Trọng số nano được đưa vào image khi build. |
+| `MAX_IMAGE_MB`, `MAX_VIDEO_MB` | `10`, `25` | Giới hạn MiB. Chỉ giảm trong phạm vi từ 1 đến trần tương ứng. |
+| `DEFAULT_CONFIDENCE` | `0.25` | Giá trị mặc định của API và giao diện qua `/api/config`. |
+| `PORT` | Nền tảng cung cấp, mặc định 10000 | Cổng nội bộ của API. Trình duyệt dùng HTTPS 443. |
+| `NODE_VERSION` | `22.22.0` | Chỉ dùng để build frontend. |
+| `VITE_API_URL` | `https://mmt-yolo-lab.onrender.com` | Được đưa vào JavaScript lúc build. Ai truy cập web cũng đọc được. |
+
+## Kiểm tra sau phát hành
 
 ```sh
-docker build --target cloud -t mmt-cloud:local .
-docker run --rm --cpus=1 --memory=512m --memory-swap=512m -p 127.0.0.1:10000:10000 mmt-cloud:local
+API=https://mmt-yolo-lab.onrender.com
+WEB=https://mmt-yolo-web-taidum.onrender.com
+curl -fsSi "$API/health"
+curl -sSi -X OPTIONS -H "Origin: $WEB" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: x-confidence' "$API/api/detect/image"
+python3 scripts/check_demo.py "$API" --frontend "$WEB"
 ```
 
-Trong terminal thứ hai, thử `python3 scripts/check_demo.py http://127.0.0.1:10000`. Dùng Ctrl+C trong terminal đầu để dừng. Các giới hạn trên dùng để thử trong môi trường ít tài nguyên. Hiệu năng trên Render có thể khác.
+Thử nghiệm tốn CPU nhất là POST video. Chỉ gửi một lượt mỗi lần, không lặp liên tục. `/health` phản ánh dịch vụ sẵn sàng sau khởi động. Kiểm tra thêm POST mới xác nhận được đường nhận diện. Khi POST trả lỗi, kiểm tra thẻ Network và log ứng dụng tại cùng thời điểm.
 
-## Kiểm tra sau khi triển khai
+## Nếu phiên bản mới gặp lỗi
 
-Dịch vụ `mmt-yolo-lab` chạy trên Render Free từ nhánh `main` của kho riêng tư [TaiDum/MMT](https://github.com/TaiDum/MMT). Sau khi cập nhật mã ứng dụng, chọn **Manual Deploy → Deploy latest commit** trên trang dịch vụ và đợi trạng thái **Live**. Cấu hình Blueprint có thể được đồng bộ khi thay đổi `render.yaml`, nên hãy kiểm tra `plan: free` trước khi sửa tệp này. Các lệnh sau dùng chính hai tệp mẫu của dự án.
+- Xác định lỗi thuộc frontend, API hay biến môi trường. Ghi lại commit và bản phát hành tốt gần nhất của cả hai dịch vụ.
+- Nếu Dashboard cho phép, trong Events của dịch vụ chọn bản thành công hợp lệ và thực hiện **Rollback**. [Hướng dẫn của Render](https://render.com/docs/rollbacks) nêu rằng rollback có thể tắt tự động triển khai và không ghi đè cấu hình đã lưu. Soát lại cấu hình và bật lại Auto-Deploy sau khi sửa.
+- Nếu bản cũ không còn sẵn hoặc cần phục hồi đồng bộ cả hai dịch vụ, dùng `git revert` với commit gây lỗi trên nhánh chính đã cập nhật. Xem kỹ thay đổi, chạy pytest và Compose, rồi push bản sửa. Không ghi đè lịch sử Git. Kiểm tra cả `render.yaml` nếu lỗi nằm ở hạ tầng.
+- Xác minh lại 200 từ health và OPTIONS, ảnh có khung, video phát được và hai URL trỏ đúng môi trường.
 
-```sh
-BASE=https://mmt-yolo-lab.onrender.com
-dig +short "${BASE#https://}"
-curl -fsS -i "$BASE/api/health"
-curl -fsS -o /dev/null -w 'DNS %{time_namelookup}s | TCP %{time_connect}s | TLS %{time_appconnect}s | TTFB %{time_starttransfer}s | total %{time_total}s\n' "$BASE/api/health"
-python3 scripts/check_demo.py "$BASE"
-```
+## Giới hạn tài nguyên
 
-Các mốc thời gian của curl tính từ đầu yêu cầu. Có thể lấy hiệu giữa hai mốc liên tiếp để ước tính từng giai đoạn. Đo riêng lần đầu khởi động và lần gửi lại khi dịch vụ đã sẵn sàng. [Gói Free có thể tạm ngủ sau 15 phút không có lưu lượng đến](https://render.com/docs/free). Kiểm tra hạn mức build và băng thông trước khi chạy thử nhiều lần.
+[Render Free](https://render.com/docs/free) có thể ngủ sau 15 phút không có yêu cầu. Thức dậy và nạp model tốn thời gian, nên mở trước khi bảo vệ vài phút. Static Site và Web Service dùng chung hạn mức băng thông và phút build. Không cần thêm thẻ, đổi gói hoặc chạy tác vụ giữ dịch vụ thức. Nếu hết hạn mức hãy chờ chu kỳ miễn phí kế tiếp.
 
-## Giới hạn demo
-
-- Dịch vụ công khai cho phép người có URL gửi tệp mà không cần tài khoản. Chỉ dùng mẫu hoặc dữ liệu được phép chia sẻ. Mỗi lượt nhận diện bận có thể khiến yêu cầu khác nhận mã `429`.
-- Nếu máy chủ thiếu RAM, thử clip nhỏ hơn và kiểm tra log. Không tự chuyển sang gói tính phí.
-- Tệp MP4 trả về không kèm âm thanh. Các tệp kết quả cần được tải xuống nếu muốn giữ lại.
+API dùng CPU, đặt một luồng cho các thư viện tính toán trên cloud, giới hạn 26 MiB cho thân multipart và một lượt nhận diện tại một thời điểm. Kết quả MP4 lưu trong RAM cho tới khi trả về. UploadFile được đóng trong khối finally, không lưu lịch sử. Đĩa cloud là tạm thời. Giới hạn thời lượng, số khung và độ phân giải giúp giảm nguy cơ hết bộ nhớ và timeout. `proxy_read_timeout 180s` thuộc Nginx của Compose, không phải cam kết thời hạn từ Render.

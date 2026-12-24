@@ -1,79 +1,108 @@
-# YOLO Lab · Dữ liệu đi qua mạng như thế nào?
+# Đường đi dữ liệu và cách kiểm chứng
 
-**Kết quả ngày 22/12/2026.** Ba cấu hình đầu chạy trên Mac. Cấu hình thứ tư chạy trên Render Free, được truy cập từ cùng máy Mac qua Internet. Cả bốn cấu hình nhận diện 1 xe buýt và 4 người trong ảnh mẫu. Render còn dự đoán thêm một biển STOP với độ tin cậy thấp. Clip mẫu dài 6 giây trả về 60 khung hình H.264, 480 × 640, không âm thanh. Các số đo phản ánh từng lần thử và có thể thay đổi.
+Xem [sơ đồ tổng thể](../README.md#kiến-trúc) và [15 câu trả lời theo tuần](../NETWORK.md). Các số dưới đây thuộc bản hai dịch vụ triển khai ngày 24/12/2026.
 
-## 1. Từ trình duyệt tới YOLO
+## 1. Ba đường đi của một lần nhận diện
 
-| Cấu hình | Đường đi của yêu cầu |
-|---|---|
-| Phát triển | Trình duyệt → Vite ở `127.0.0.1:5173` → FastAPI ở `127.0.0.1:8000` → YOLO |
-| Docker Compose | Trình duyệt → `127.0.0.1:8080` → Lima và Docker → Nginx ở `frontend:8080` → FastAPI ở `backend:8000` → YOLO |
-| Thử cấu hình Render trên Mac | Trình duyệt → `127.0.0.1:10000` → một container chạy FastAPI, phục vụ cả tệp React và API |
-| [Render Free](https://mmt-yolo-lab.onrender.com/) | Sau khi tra DNS, trình duyệt → HTTPS tới `mmt-yolo-lab.onrender.com` → dịch vụ Docker của Render → FastAPI → YOLO |
+| Môi trường | Giao diện | Yêu cầu nhận diện |
+|---|---|---|
+| Phát triển trực tiếp | Vite ở `http://localhost:5173` | React gọi HTTP đến `localhost:8000` nếu đặt VITE_API_URL, có CORS. Khi bỏ biến này, Vite chuyển tiếp cùng origin. |
+| Compose | Nginx ở `http://127.0.0.1:8080` | Cổng Mac được Lima chuyển tiếp vào Linux, DNAT đến frontend 8080. Nginx phân giải backend rồi mở kết nối HTTP tới 8000. |
+| Cloud | Static Site phát hành các tệp React qua HTTPS 443 | Trình duyệt gọi miền API qua HTTPS 443. Render chuyển tiếp HTTP đến FastAPI ở `0.0.0.0:$PORT`. |
 
-Khi mở trang, trình duyệt tải HTML, CSS và JavaScript bằng `GET`. Nút **Thử ảnh mẫu** tải `/bus.jpg`. Nút **Nhận diện** mới gửi tệp bằng `POST /api/detect/image`. React tạo `FormData` với trường `file`. Trình duyệt tự thêm dấu phân cách giữa các phần của `multipart/form-data`.
-
-FastAPI kiểm tra tệp, giải mã và gọi YOLO trong cùng tiến trình. Ảnh trả về dưới dạng JSON gồm nhãn, độ tin cậy, tọa độ, thời gian dự đoán và JPEG mã hóa Base64. Với `POST /api/detect/video`, máy chủ vẽ khung lên video rồi trả dữ liệu nhị phân `video/mp4`. Trình duyệt phát bản đã tải về qua một URL `blob:`.
-
-## 2. Chứng minh có hai kết nối trong Docker
-
-Khi chạy `sh scripts/demo.sh network`, máy thử chỉ công bố cổng `8080` qua địa chỉ loopback. `8000/tcp` trong kết quả `compose ps` là cổng nội bộ. Trong container frontend, DNS của Docker ở `127.0.0.11` phân giải `backend` thành `172.18.0.2`. Frontend có địa chỉ `172.18.0.3`. Các IP có thể đổi khi tạo lại mạng, nên Nginx dùng tên dịch vụ.
-
-[Log rút gọn của lần thử trên trình duyệt](measurements/browser.log) cho thấy:
-
-```text
-Nginx    172.18.0.1        "POST /api/detect/video HTTP/1.1" 200 755728
-FastAPI  172.18.0.3:36830  "POST /api/detect/video HTTP/1.0" 200 OK
+```mermaid
+sequenceDiagram
+  participant B as Trình duyệt
+  participant DNS as DNS
+  participant S as Render Static Site
+  participant E as Render HTTPS
+  participant A as FastAPI
+  participant Y as YOLOv8n
+  B->>DNS: Tra tên frontend và API (DNS 53 trong phép đo)
+  DNS-->>B: A hoặc CNAME và A
+  B->>S: HTTPS 443 GET trang và mẫu
+  S-->>B: HTML, JavaScript, CSS, JPG hoặc MP4
+  B->>E: HTTPS 443 OPTIONS khi cần preflight
+  E->>A: HTTP PORT kiểm tra Origin
+  A-->>E: Quyền CORS
+  E-->>B: 200 và Access-Control-Allow-Origin
+  B->>E: HTTPS 443 POST multipart, X-Confidence
+  E->>A: HTTP PORT chuyển tiếp
+  A->>Y: Gọi Python trên CPU, không có socket
+  Y-->>A: Khung, lớp và điểm
+  A-->>E: JSON hoặc MP4 có header thống kê
+  E-->>B: HTTPS 443 phản hồi
 ```
 
-Nginx nhận yêu cầu thứ nhất rồi mở kết nối TCP riêng đến FastAPI. Do đó FastAPI thấy địa chỉ của Nginx. Log cũng cho thấy hai chặng có thể dùng phiên bản HTTP khác nhau. Trình duyệt chỉ gọi một origin duy nhất nên không cần cho phép truy cập chéo origin qua CORS. Nhập `127.0.0.1` trực tiếp không cần phân giải tên miền công cộng.
+Tệp ngoài máy chỉ rời trình duyệt khi người dùng gửi. Nút chọn tệp tạo bản xem trước cục bộ. Nút thử mẫu tạo thêm GET để tải tệp. CORS kiểm soát việc đọc phản hồi trong trình duyệt. DNS dùng để tra cứu tên và không vận chuyển nội dung ảnh.
 
-## 3. Kích thước và thời gian đo bằng curl
+## 2. Tái hiện thí nghiệm
 
-| Lần thử | Dữ liệu | HTTP | Gửi (byte) | Nhận (byte) | Tổng (giây) |
-|---|---|---:|---:|---:|---:|
-| [Vite](measurements/vite.json) | Ảnh | 200 | 137 616 | 311 876 | 0,368 |
-| Vite | Video | 200 | 761 863 | 768 017 | 2,651 |
-| [Compose](measurements/compose.json) | Ảnh | 200 | 137 616 | 311 876 | 0,205 |
-| Compose | Video | 200 | 761 863 | 755 728 | 6,856 |
-| [Một container trên Mac](measurements/cloud-local.json) | Ảnh | 200 | 137 616 | 311 876 | 0,295 |
-| Một container trên Mac | Video | 200 | 761 863 | 755 728 | 7,061 |
-| [Render Free](measurements/render.json) | Ảnh | 200 | 137 616 | 314 128 | 2,465 |
-| Render Free | Video | 200 | 761 863 | 773 645 | 60,360 |
+Trên Linux chạy Docker Compose, thêm `sudo` cho các lệnh Docker nếu hệ thống yêu cầu. Không công bố cổng của backend. Khi chạy bản thí nghiệm trực tiếp trên cổng 8000, dùng một tiến trình riêng không trùng cổng.
 
-- Ảnh gốc có 137 419 byte. Phần thân gửi lên lớn hơn 197 byte do các trường và dấu phân cách của multipart. Hai cột kích thước đo phần thân HTTP, chưa tính header HTTP hay chi phí TCP/IP.
-- Ở lần đo Compose, YOLO dự đoán ảnh trong 167,6 ms. Tổng thời gian khoảng 204,8 ms. Khoảng 37,2 ms còn lại bao gồm truyền dữ liệu, giải mã, vẽ khung, mã hóa và các bước khác.
-- Máy ảo Lima có 2 CPU ảo và 2,5 GiB RAM. Bản một container được thử với giới hạn 1 CPU và 512 MiB. Mỗi số là một quan sát. Khác biệt CPU, bộ nhớ, trạng thái khởi động mô hình và tải máy đều có thể ảnh hưởng. Muốn so sánh hiệu năng, cần làm nóng mô hình, lặp nhiều lần và so sánh trung vị.
+```sh
+docker network inspect mmt_default
+docker compose exec -T frontend getent hosts backend
+docker compose exec -T frontend cat /etc/resolv.conf
+docker compose ps
+sudo iptables -t nat -L -n | grep 8080
+pid=$(docker inspect -f '{{.State.Pid}}' "$(docker compose ps -q backend)")
+sudo nsenter -t "$pid" -n ss -ltnp
+```
 
-## 4. Cách trình bày khi bảo vệ
+`nsenter` dùng tiện ích ss của máy Linux trong không gian mạng của container, vì image tối giản không cài bộ iproute2. Để thử bind, dùng cùng image với `--host 127.0.0.1` ở một container thử riêng trên mạng `mmt_default`. [Kết quả](measurements/bind.txt) giữ dịch vụ gốc chạy ở 0.0.0.0 để đối chiếu.
 
-1. Chạy `sh scripts/demo.sh up` rồi `sh scripts/demo.sh network`. Chỉ ra cổng trình duyệt dùng và địa chỉ của backend.
-2. Mở DevTools → **Network**, bấm **Thử ảnh mẫu** rồi **Nhận diện**. Phân biệt `GET` lấy ảnh mẫu và `POST` gửi ảnh lên. Xem mục **Headers**, **Payload**, **Response** và **Timing**.
-3. Chạy video mẫu. Đối chiếu kiểu phản hồi `video/mp4` với JSON của ảnh. Chạy `sh scripts/demo.sh logs` để tìm hai dòng `POST` ở hai container.
-4. Chạy `python3 scripts/check_demo.py` để lặp lại. Gửi nhầm định dạng trả `415`. Tệp MP4 rỗng trả `422`. Bản một container đã nhận clip 5 và 15 giây, từ chối clip 4 và 16 giây. Khi video đang xử lý, một yêu cầu nhận diện khác trả `429` trong khi `/api/health` vẫn trả `200`.
+<a id="thu-nghiem-20-mb"></a>
 
-## 5. Khi truy cập qua Internet
+## 3. Thí nghiệm 20 MB
 
-Với địa chỉ tên miền công khai, trình duyệt cần phân giải DNS và thiết lập kết nối HTTPS. [Render kết thúc TLS ở lớp tiếp nhận](https://render.com/docs/web-services) rồi chuyển yêu cầu đến cổng của ứng dụng. Trình duyệt vẫn gọi đường dẫn tương đối `/api/…`.
+Từ thư mục gốc, tạo bản sao MP4 có một hộp free ở cuối. Hình ảnh, thời lượng và số khung không đổi. Giới hạn truyền được tính theo kích thước tệp trong khi CPU vẫn xử lý clip 6 giây. Để tái hiện phép đo gốc hãy dùng API trên cổng 8000.
 
-### Kết quả đo trên dịch vụ công khai
+```sh
+python3 - <<'PY'
+from pathlib import Path
+from struct import pack
+video = Path('frontend/public/bus-demo.mp4').read_bytes()
+padding = 20_000_000 - len(video)
+assert padding >= 8
+Path('/tmp/mmt-20MB.mp4').write_bytes(video + pack('>I4s', padding, b'free') + bytes(padding - 8))
+PY
+curl -sS -D - -o /dev/null -w 'total %{time_total} s\n' -F 'file=@/tmp/mmt-20MB.mp4' http://localhost:8000/api/detect/video
+```
 
-Tệp [render.json](measurements/render.json) lưu số liệu ở thời điểm `2026-12-22T16:01:54+00:00`. Tên miền trỏ tới hai địa chỉ IPv4 qua chuỗi bản ghi CNAME ở lần tra cứu này. Địa chỉ có thể thay đổi và không xác định trực tiếp IP của container.
+**[Lần đo có kiểm soát](measurements/http-local.txt)** cho thấy 5 623,5 ms dự đoán so với 6,1016 giây tổng. Không sử dụng kết quả này để suy ra mọi MP4 20 MB sẽ có cùng thời gian.
 
-Một lần gọi [GET /api/health](https://mmt-yolo-lab.onrender.com/api/health) dùng HTTP/2 và nhận mã 200. Các mốc sau là thời gian cộng dồn tính từ lúc curl bắt đầu yêu cầu.
+## 4. Phạm vi bắt gói
 
-| Mốc | Mili giây |
-|---|---:|
-| Phân giải DNS xong | 23,7 |
-| Kết nối TCP xong | 58,5 |
-| Bắt tay TLS xong | 103,9 |
-| Nhận byte phản hồi đầu tiên | 757,0 |
-| Đọc xong phản hồi | 757,2 |
+Chỉ thực hiện trên máy và ứng dụng của nhóm. Chọn ảnh mẫu không chứa dữ liệu cá nhân. Lần đo dùng bản sao `20233628_test.jpg`. Tên trong lệnh upload phải được đặt **trước** khi gửi.
 
-Với ảnh, thời gian dự đoán do API báo là 1399,4 ms, trong khi thời gian yêu cầu trọn vẹn là 2464,5 ms. Với video, curl nhận byte đầu tiên sau 59,821 giây và tải xong sau 60,360 giây. Máy chủ hoàn thành bước tạo video trước khi gửi phản hồi. Khoảng chờ trước byte đầu tiên vì vậy tính cả thời gian xử lý trên máy chủ.
+**Tuần 2.** Lấy tên bridge từ 12 ký tự đầu của ID mạng Compose. Đối chiếu IP thực tế bằng inspect. Bắt trên bridge trong thời gian ngắn, giới hạn hai IP và cổng backend. Ở terminal khác, POST ảnh đến frontend. Dừng tcpdump ngay khi có kết quả.
 
-Có thể lặp lại bằng `python3 scripts/check_demo.py https://mmt-yolo-lab.onrender.com` hoặc làm theo [hướng dẫn đo kết nối](deploy.md).
+```sh
+cp frontend/public/bus.jpg /tmp/20233628_test.jpg
+br=br-$(docker network inspect mmt_default -f '{{.Id}}' | cut -c 1-12)
+sudo tcpdump -i "$br" -s 0 -w /tmp/mmt2.pcap 'tcp port 8000 and host 172.18.0.2 and host 172.18.0.3'
+# Terminal khác
+curl -fsS -F 'file=@/tmp/20233628_test.jpg' http://127.0.0.1:8080/api/detect/image -o /tmp/mmt2.json
+```
 
-Trong lần kiểm tra lại ảnh, nhãn `stop sign` đạt 25,51%, chỉ cao hơn ngưỡng 25% một chút. Khung nằm sát mép trái. Đây là dự đoán của mô hình, cần xem lại bằng mắt trước khi coi là biển báo thật. Điểm số gần ngưỡng khiến kết quả đếm dễ thay đổi giữa các môi trường chạy.
+Dùng `tshark -r /tmp/mmt2.pcap -Y 'http.request.method=="POST"' -T fields -e tcp.stream` để tìm số luồng mong muốn. Xuất riêng luồng đó bằng bộ lọc `tcp.stream == N`, chọn định dạng pcapng để loại các lượt health và kết nối khác. Kiểm tra bằng [Wireshark](../network/README.md).
 
-Khi thử ở giới hạn 15 giây bằng các khung hình lặp từ clip mẫu, máy chủ trả HTTP 200 sau 143,1 giây. Tệp H.264 có dung lượng 2 085 760 byte và giải mã đủ 150 khung hình. Nếu thời gian trình bày ngắn, có thể chạy video trước và giải thích luồng mạng trong lúc chờ.
+**Tuần 3.** Máy khách Ubuntu Lima dùng eth0, IP 192.168.5.15 và DNS 192.168.5.2. Đây là giá trị của lần đo, có thể khác trên máy khác. Cổng nguồn 49762 và 49763 được chọn riêng cho hai lệnh. Không bắt toàn bộ lưu lượng HTTPS của máy.
+
+```sh
+sudo tcpdump -i eth0 -s 0 -w /tmp/mmt3.pcap '(udp port 53 and udp port 49762 and host 192.168.5.2) or (tcp port 443 and tcp port 49763)'
+# Terminal khác
+name=mmt-yolo-lab.onrender.com
+dig -b 192.168.5.15#49762 @192.168.5.2 +noall +answer "$name" A > /tmp/mmt3-dns.txt
+addr=$(awk '$4=="A" {print $5; exit}' /tmp/mmt3-dns.txt)
+curl -4 --http2 --local-port 49763 --resolve "$name:443:$addr" -H 'Origin: https://mmt-yolo-web-taidum.onrender.com' -H 'X-Confidence: 0.25' -F 'file=@/tmp/20233628_test.jpg' "https://$name/api/detect/image" -o /tmp/mmt3.json
+```
+
+Dừng bắt ngay sau phản hồi. Chuyển định dạng với `editcap -F pcapng /tmp/mmt3.pcap /tmp/mmt3.pcapng` và kiểm tra Conversations trước khi nộp. Không cần giải mã TLS. [Biên bản tải lên](measurements/tls-packets.txt) ghi lại tên mẫu cùng kết quả.
+
+## 5. Đọc các số đo
+
+- [Hai tên miền](measurements/dns.txt) và [chứng chỉ, CORS, lỗi kích thước](measurements/render-http.txt) được kiểm tra riêng với dig và curl. [Log Render](measurements/render-log.txt) đã ẩn địa chỉ máy khách.
+- [Kiểm tra Compose và bản cloud chạy với PORT 10001](measurements/compose-check.txt) xác nhận hai container healthy, UID 10001 và ứng dụng nhận ảnh lẫn video trong phép thử giới hạn 1 CPU, 512 MiB. [Bản Docker](measurements/docker.txt) minh họa phiên HTTP nội bộ. [Ảnh chụp ngưỡng 50%](anh-50.jpg) thuộc bản phát triển. Các lần thử trên cloud dùng [ảnh](anh-render.jpg) và [video](video-render.jpg) ở 25%.
+- [Kết quả chạy lại Compose](measurements/current-compose.json) gồm thống kê video và các ca nhập sai. Các tệp JSON đo ngày 22/12/2026 trong `measurements` và `browser.log` là số liệu lịch sử trước khi tách Static Site. Chúng không mô tả kiến trúc cuối. Các tệp TXT ngày 24/12/2026 được dùng trong NETWORK.md.
