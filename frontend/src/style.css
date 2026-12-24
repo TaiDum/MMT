@@ -43,3 +43,18 @@ h2 { margin: 0 0 8px; font-size: 1rem; }
   main { margin-block: 24px; }
   .image-grid { grid-template-columns: 1fr; }
 }
+.confidence { display: grid; min-width: 185px; gap: 4px; font-size: .9rem; cursor: pointer; }
+.confidence span { display: flex; justify-content: space-between; gap: 14px; }
+.confidence strong, summary { color: var(--accent); }
+.confidence input { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.hint { font-size: .88rem; margin: -4px 0 14px; }
+details { margin: 12px 0; }
+summary { cursor: pointer; }
+.table-wrap { overflow-x: auto; max-height: 300px; margin: 10px 0; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .92rem; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 10px; }
+th { color: var(--muted); background: #101917; }
+header { margin-bottom: 18px; }
+header h1 { font-size: clamp(2.7rem, 6vw, 4.2rem); }
+main { margin-block: 26px; }
+@media (max-width: 780px) { .actions, .confidence { width: 100%; } .actions { gap: 6px; } button, .button { font-size: .9rem; } }

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 const MEDIA = {
-  image: { label: 'ảnh', accept: 'image/jpeg,image/png,image/webp', limit: 10, hint: 'JPG, PNG, WebP · tối đa 10 MiB', sample: 'bus.jpg' },
-  video: { label: 'video', accept: 'video/mp4,.mp4', limit: 25, hint: 'MP4 · 5–15 giây · tối đa 25 MiB', sample: 'bus-demo.mp4' },
+  image: { label: 'ảnh', accept: 'image/jpeg,image/png,image/webp', hint: 'JPG, PNG, WebP', sample: 'bus.jpg' },
+  video: { label: 'video', accept: 'video/mp4,.mp4', hint: 'MP4 · 5–15 giây', sample: 'bus-demo.mp4' },
 }
 
 function MediaPanel({ title, src, placeholder, description, isVideo, onError }) {
@@ -31,7 +32,16 @@ function useObjectUrl(blob) {
 }
 
 function Detector({ mode, onModeChange }) {
-  const config = MEDIA[mode]
+  const [limits, setLimits] = useState({ image_mb: 10, video_mb: 25 })
+  const [threshold, setThreshold] = useState(null)
+  const confidence = threshold ?? limits.confidence ?? 0.25
+  const config = { ...MEDIA[mode], limit: limits[mode + '_mb'] }
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(API + '/api/config', { signal: controller.signal })
+      .then(response => response.json()).then(setLimits).catch(() => {})
+    return () => controller.abort()
+  }, [mode])
   const isVideo = mode === 'video'
   const [file, setFile] = useState(null)
   const [result, setResult] = useState(null)
@@ -74,14 +84,16 @@ function Detector({ mode, onModeChange }) {
     body.append('file', file)
     const started = performance.now()
     try {
-      const response = await fetch(`/api/detect/${mode}`, { method: 'POST', body })
+      const response = await fetch(`${API}/api/detect/${mode}`, {
+        method: 'POST', body, headers: { 'X-Confidence': String(confidence) },
+      })
       if (!response.ok) {
         const failure = await response.json().catch(() => null)
         throw new Error(typeof failure?.detail === 'string' ? failure.detail :
           `API không trả kết quả hợp lệ (HTTP ${response.status}). Kiểm tra backend và thử lại.`)
       }
       const data = isVideo && response.headers.get('content-type')?.startsWith('video/mp4')
-        ? { video: await response.blob() }
+        ? { video: await response.blob(), ...JSON.parse(response.headers.get('X-Video-Summary') || '{}') }
         : !isVideo ? await response.json().catch(() => null) : null
       if (!data || (isVideo && !data.video.size)) throw new Error('API không trả kết quả đúng định dạng.')
       setResult({ ...data, elapsedMs: Math.round(performance.now() - started) })
@@ -92,10 +104,7 @@ function Detector({ mode, onModeChange }) {
     }
   }
 
-  const counts = result?.detections?.reduce((totals, { label }) => {
-    totals.set(label, (totals.get(label) ?? 0) + 1)
-    return totals
-  }, new Map())
+  const counts = Object.entries(result?.counts || {}).sort((a, b) => b[1] - a[1])
 
   return (
     <>
@@ -106,8 +115,13 @@ function Detector({ mode, onModeChange }) {
       <form className="panel controls" onSubmit={detect}>
         <div className="file-details">
           <strong>{file?.name ?? `Chưa chọn ${config.label}`}</strong>
-          <span>{file ? `${(file.size / 1024).toFixed(1)} KiB · ` : ''}{config.hint}</span>
+          <span>{file ? `${(file.size / 1024).toFixed(1)} KiB · ` : ''}{config.hint} · tối đa {config.limit} MiB</span>
         </div>
+        <label className="confidence">
+          <span>Ngưỡng tin cậy <strong>{Math.round(confidence * 100)}%</strong></span>
+          <input type="range" min="0.01" max="1" step="0.01" value={confidence} disabled={Boolean(busy)}
+            onChange={event => { setThreshold(Number(event.target.value)); setResult(null) }} />
+        </label>
         <div className="actions">
           <label className={`button file-picker${busy ? ' disabled' : ''}`}>
             Chọn {config.label}
@@ -122,6 +136,7 @@ function Detector({ mode, onModeChange }) {
           <button className="primary" disabled={!file || Boolean(busy)}>{busy === 'detect' ? 'Đang xử lý…' : 'Nhận diện'}</button>
         </div>
       </form>
+      <p className="hint">Điểm tin cậy là dự đoán của mô hình. Ngưỡng thấp có thể tạo thêm khung sai, ngưỡng cao có thể bỏ sót đối tượng.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="notice" role="status">
         {busy === 'sample' ? `Đang tải ${config.label} mẫu…` : busy === 'detect' && isVideo
@@ -138,13 +153,31 @@ function Detector({ mode, onModeChange }) {
       {result && !isVideo && (
         <section className="panel stats" aria-label="Thống kê kết quả" aria-live="polite">
           <h2>{result.detections.length ? `Phát hiện ${result.detections.length} đối tượng` : 'Không phát hiện đối tượng'}</h2>
-          <p>{[...counts].map(([label, total]) => `${label}: ${total}`).join(' · ') || 'Không có kết quả vượt ngưỡng tin cậy.'}</p>
+          <p>{counts.map(([label, total]) => `${label}: ${total}`).join(' · ') || 'Không có kết quả vượt ngưỡng tin cậy.'}</p>
+          {result.detections.length > 0 && <details open>
+            <summary>Độ tin cậy và tọa độ từng khung</summary>
+            <div className="table-wrap"><table>
+              <thead><tr><th>Nhãn</th><th>Tin cậy</th><th>Khung (x₁, y₁, x₂, y₂)</th></tr></thead>
+              <tbody>{result.detections.map((item, n) =>
+                <tr key={n}><td>{item.label}</td><td>{(item.confidence * 100).toFixed(1)}%</td><td>{item.box.join(', ')}</td></tr>
+              )}</tbody>
+            </table></div>
+          </details>}
           <p>YOLO: {result.inference_ms} ms · Trình duyệt gửi yêu cầu và đọc phản hồi: {result.elapsedMs} ms</p>
         </section>
       )}
       {videoUrl && (
         <section className="panel stats" aria-live="polite">
           <h2>Video kết quả đã sẵn sàng</h2>
+          {result.frames && <>
+            <p>YOLO xử lý {result.frames} khung · Tổng thời gian dự đoán {(result.inference_ms / 1000).toFixed(2)} giây · Ngưỡng {Math.round(result.threshold * 100)}%</p>
+            {counts.length ? <div className="table-wrap"><table>
+              <thead><tr><th>Nhãn</th><th>Lượt phát hiện</th><th>Nhiều nhất trong một khung</th></tr></thead>
+              <tbody>{counts.map(([label, total]) =>
+                <tr key={label}><td>{label}</td><td>{total}</td><td>{result.peaks[label]}</td></tr>)}</tbody>
+            </table></div> : <p>Không phát hiện đối tượng vượt ngưỡng.</p>}
+            <p>Cùng một đối tượng có thể xuất hiện trong nhiều khung. Mỗi lần xuất hiện được tính một lượt.</p>
+          </>}
           <p>Thời gian gửi, xử lý và tải kết quả: {(result.elapsedMs / 1000).toFixed(1)} giây.</p>
           <a className="button download" href={videoUrl} download="yolo-ket-qua.mp4">Tải MP4 kết quả</a>
         </section>
