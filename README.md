@@ -1,110 +1,145 @@
-# YOLO Lab — Mini project Mạng máy tính
+# YOLO Lab · Phát hiện đối tượng từ máy cá nhân đến cloud
 
-YOLOv8 Nano phát hiện đối tượng trong ảnh hoặc video MP4 dài 5–15 giây. React gửi tệp đến FastAPI, mô hình chạy bằng CPU và trả kết quả có khung nhận diện.
+**Mạng máy tính · Nguyễn Đức Tài · MSSV 20233628**
 
-## Thử trực tuyến
+Ứng dụng nhận ảnh hoặc MP4 ngắn, chạy YOLOv8 Nano đã huấn luyện sẵn trên CPU và trả kết quả có khung, nhãn và điểm tin cậy. Người dùng có thể điều chỉnh ngưỡng phát hiện trước khi gửi. Không cần tài khoản, cơ sở dữ liệu hay GPU.
 
-[Mở YOLO Lab trên Render](https://mmt-yolo-lab.onrender.com/) · [Kiểm tra API](https://mmt-yolo-lab.onrender.com/api/health)
+**[Mở ứng dụng](https://mmt-yolo-web-taidum.onrender.com/)** · [Health check](https://mmt-yolo-lab.onrender.com/health) · [OpenAPI](https://mmt-yolo-lab.onrender.com/docs)
 
-Chọn **Thử ảnh mẫu → Nhận diện** để xem khung và nhãn trên ảnh xe buýt. Để thử video, chọn **Video MP4 → Thử video mẫu → Nhận diện** rồi bấm phát ở khung kết quả. Khi thử qua Internet, clip mẫu dài 6 giây mất khoảng 60,4 giây để gửi, xử lý và tải kết quả về. Clip thử 15 giây mất khoảng 143 giây. Thời gian thực tế có thể thay đổi.
+[15 câu hỏi mạng](NETWORK.md) · [Gói tin Wireshark](network/README.md) · [Kiến trúc và phép đo](docs/network-analysis.md) · [Triển khai và khôi phục](docs/deploy.md) · [Kịch bản 10 phút](docs/demo.md) · [Tự đánh giá](docs/tu-danh-gia.md)
 
-Dịch vụ công khai dùng gói Free và có thể mất một lúc để khởi động lại sau thời gian không hoạt động. Chỉ gửi ảnh hoặc clip được phép chia sẻ. Nếu muốn dùng tệp riêng tư, hãy chạy trên máy cá nhân.
+## Thử nhanh
 
-## Chạy nhanh từ VS Code trên Mac đã cấu hình
+1. Mở trang và đợi [API](https://mmt-yolo-lab.onrender.com/health) trả `status: ok`. Render Free có thể cần khởi động lại sau thời gian nghỉ.
+2. Chọn **Thử ảnh mẫu**, giữ ngưỡng 25%, bấm **Nhận diện**. Đọc từng nhãn, điểm tin cậy và khung. Tăng lên 50% rồi gửi lại để so sánh.
+3. Chọn **Video MP4 → Thử video mẫu → Nhận diện**. Khi xử lý xong, phát hoặc tải video, xem tổng lượt theo lớp và số lượng lớn nhất trong một khung.
+4. Khi thử tệp riêng, chỉ gửi dữ liệu được phép chia sẻ. Mẫu là [ảnh xe buýt của Ultralytics](https://ultralytics.com/images/bus.jpg) và clip 6 giây phóng dần từ ảnh đó.
 
-Mở đúng thư mục `Documents/MMT`. Chọn **Terminal → New Terminal** rồi chạy:
+| Ảnh và thống kê trên Render | Video và bảng đếm trên Render |
+|---|---|
+| [![Kết quả ảnh](docs/anh-render.jpg)](docs/anh-render.jpg) | [![Kết quả video](docs/video-render.jpg)](docs/video-render.jpg) |
 
-```sh
-sh scripts/demo.sh up
+Mô hình có thể nhận sai. Ở một lần thử trên Render, khung `stop sign` có độ tin cậy 25,51%, chỉ cao hơn ngưỡng 25% một chút. Ở [lần kiểm tra ngưỡng 50% tại máy](docs/anh-50.jpg), ảnh mẫu còn 3 người và 1 xe buýt. Cùng một người xuất hiện qua 10 khung có thể được tính 10 lượt. Ứng dụng không gán ID để theo dõi cá thể.
+
+## Kiến trúc
+
+```mermaid
+flowchart TB
+  B["Trình duyệt · React"]
+  subgraph local["Docker Compose · mạng bridge mmt_default"]
+    N["Frontend · Nginx"]
+    A["Backend · FastAPI"]
+    Y["YOLOv8n CPU"]
+    N -->|"HTTP TCP 8000 · backend:8000"| A
+    A -->|"Gọi Python nội bộ · không có cổng"| Y
+  end
+  B -->|"HTTP TCP 8080 · Lima và DNAT tới 8080"| N
+  subgraph render["Render"]
+    S["Static Site · HTML, CSS, JS"]
+    P["Điểm tiếp nhận HTTPS của API"]
+    R["Web Service Docker · FastAPI"]
+    M["YOLOv8n CPU"]
+    P -->|"HTTP TCP PORT · mặc định 10000"| R
+    R -->|"Gọi Python nội bộ · không có cổng"| M
+  end
+  G["GitHub · TaiDum/MMT · main"]
+  B -->|"HTTPS TCP 443 · tải React và mẫu"| S
+  B -->|"HTTPS TCP 443 · OPTIONS, POST, GET"| P
+  G -->|"Đồng bộ mã qua HTTPS TCP 443"| S
+  G -->|"Đồng bộ mã qua HTTPS TCP 443"| R
 ```
 
-Mở <http://127.0.0.1:8080>. Chọn **Thử ảnh mẫu → Nhận diện**, sau đó **Video MP4 → Thử video mẫu → Nhận diện**. Clip mẫu dài 6 giây. Bấm phát khung **Kết quả YOLO** để xem video đã xử lý.
-
-| Lệnh | Tác dụng |
-|---|---|
-| `sh scripts/demo.sh ps` | Xem trạng thái hai container |
-| `sh scripts/demo.sh network` | Kiểm tra DNS và gọi API từ bên trong frontend |
-| `sh scripts/demo.sh logs` | Xem yêu cầu đi qua Nginx và FastAPI |
-| `sh scripts/demo.sh rebuild` | Build lại sau khi sửa mã |
-| `sh scripts/demo.sh down` | Dừng hai container và máy ảo Lima riêng của dự án |
-| `python3 scripts/check_demo.py` | Thử trang web, API, hai mẫu và ba trường hợp tệp lỗi bằng curl |
-| `python3 scripts/check_demo.py --decode` | Kiểm tra thêm JPEG và giải mã cả 60 khung hình, cần môi trường Python có Pillow và PyAV |
-
-Trên Mac đã cấu hình, lệnh trên dùng máy ảo Lima `mmt` thông qua hai liên kết trong `.runtime`. Máy ảo và liên kết chỉ tồn tại trên máy này. Khi sao chép mã sang máy khác, dùng Docker Compose theo phần dưới.
-
-Để chuẩn bị bảo vệ, xem [phân tích đường đi của dữ liệu và số đo](docs/network-analysis.md). Để chạy bản một container, xem [hướng dẫn Render](docs/deploy.md).
+Mũi tên từ GitHub thể hiện luồng mã khi triển khai. Static Site phục vụ ứng dụng cho trình duyệt. **Trình duyệt** gửi tệp thẳng đến miền API. Phản hồi đi ngược về client qua chính kết nối của yêu cầu. [Sơ đồ và từng chặng](docs/network-analysis.md).
 
 ## Chạy bằng Docker Compose
 
-Cài và mở [Docker Desktop](https://www.docker.com/products/docker-desktop/) hoặc dùng Docker Engine với Compose v2. Trong terminal của VS Code, chạy từ thư mục `MMT`:
+Cần Docker Engine và Compose v2 trên Linux, Docker Desktop hoặc Docker chạy qua máy ảo Linux. Mở terminal tại thư mục chứa README. Lần build đầu cần Internet để tải image, thư viện CPU và trọng số.
 
 ```sh
-docker compose up --build -d --wait
-docker compose ps
+docker compose up --build
 ```
 
-Lần build đầu cần Internet để tải các image nền, thư viện và trọng số YOLO. Khi backend báo `healthy`, mở <http://127.0.0.1:8080> và thử lần lượt ảnh và video mẫu. Cổng này khác `5173` của Vite nên hai bản có thể chạy song song.
+Đợi backend và frontend báo healthy. Mở [http://127.0.0.1:8080](http://127.0.0.1:8080). Để chạy nền, dùng `docker compose up --build -d --wait`. Chỉ cổng 8080 trên loopback được công bố. Không cần cài Python hoặc Node ở máy host.
 
-```sh
-curl -fsS http://127.0.0.1:8080/api/health
-curl -fsS -F 'file=@frontend/public/bus.jpg' http://127.0.0.1:8080/api/detect/image -o result.json
-curl -fsS -F 'file=@frontend/public/bus-demo.mp4' http://127.0.0.1:8080/api/detect/video -o yolo-ket-qua.mp4
-```
+| Việc cần làm | Lệnh |
+|---|---|
+| Chỉ build | `docker compose build` |
+| Xem trạng thái | `docker compose ps` |
+| Kiểm tra API | `curl -i http://127.0.0.1:8080/health` |
+| Đọc log | `docker compose logs -f --tail 50` |
+| Dừng, giữ container | `docker compose stop` |
+| Chạy lại | `docker compose start` |
+| Dọn container và mạng của dự án | `docker compose down --remove-orphans` |
 
-Dùng `docker compose logs -f` để xem log và `docker compose down` để dừng. Khi sửa mã, chạy lại `docker compose up --build -d` để cập nhật container. Muốn thấy thay đổi giao diện ngay khi lưu file, dùng cách chạy Vite ở mục tiếp theo.
+Tùy chọn sao chép `.env.example` thành `.env` để thay đổi cấu hình trước khi chạy lại Compose. Dữ liệu kết quả được trả trong phản hồi, không cần volume lưu tệp. Trên Mac đã thiết lập Lima riêng cho dự án, có thể chạy `sh scripts/demo.sh up`, `sh scripts/demo.sh network` và `sh scripts/demo.sh logs`. Dùng `sh scripts/demo.sh rebuild` khi sửa mã. `sh scripts/demo.sh down` dừng cả máy ảo riêng.
 
-**Luồng mạng trong Docker:** Trình duyệt kết nối tới `127.0.0.1:8080` trên Mac, rồi Docker chuyển tiếp đến Nginx trong container `frontend`. Nginx phục vụ giao diện React và chuyển các đường dẫn `/api/` tới `backend:8000`. Tên `backend` được phân giải bởi DNS nội bộ trên mạng Compose; cổng `8000` không mở ra máy host. Trình duyệt dùng một origin cho cả giao diện và API nên không cần cấu hình CORS.
+## Chạy trực tiếp khi phát triển
 
-## Chạy trên máy cá nhân
+Dùng Python 3.11 và Node.js 22.12 trở lên thuộc nhánh 22. Các lệnh bên dưới dành cho Linux, WSL2 hoặc macOS. Mở hai terminal tại thư mục dự án. Không chạy một backend khác cùng cổng 8000.
 
-Cần Python 3.11 và Node.js 22 (từ 22.12). Mở hai cửa sổ terminal, cả hai bắt đầu ở thư mục chứa README này.
-
-**Terminal 1 — FastAPI**
+**Terminal 1 · FastAPI**
 
 ```sh
 python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r backend/requirements.txt
+. .venv/bin/activate
+python -m pip install -r backend/requirements-test.txt
 mkdir -p .runtime
 cd .runtime
-YOLO_CONFIG_DIR="$PWD/config" YOLO_AUTOINSTALL=false python -m uvicorn main:app --app-dir ../backend --host 127.0.0.1 --port 8000
+export YOLO_CONFIG_DIR="$PWD/config" YOLO_AUTOINSTALL=false
+export FRONTEND_ORIGIN=http://localhost:5173
+python -m uvicorn main:app --app-dir ../backend --host 127.0.0.1 --port 8000
 ```
 
-Lần đầu chạy cần mạng để tải `yolov8n.pt` vào `.runtime`. Chờ tới khi backend báo `Application startup complete`.
+Lần đầu Ultralytics tải `yolov8n.pt` vào thư mục làm việc. Chờ thông báo khởi động xong. Kiểm tra [health](http://127.0.0.1:8000/health) và [OpenAPI của backend](http://127.0.0.1:8000/docs).
 
-**Terminal 2 — React/Vite**
+**Terminal 2 · React và Vite**
 
 ```sh
 cd frontend
 npm ci
-npm run dev -- --host 127.0.0.1 --port 5173
+VITE_API_URL=http://localhost:8000 npm run dev -- --host localhost --port 5173
 ```
 
-Mở <http://127.0.0.1:5173>, chọn **Thử ảnh mẫu**, rồi bấm **Nhận diện**. Ảnh mẫu lấy từ [Ultralytics](https://ultralytics.com/images/bus.jpg). Có thể thay bằng ảnh tĩnh JPG, PNG hoặc WebP, tối đa 10 MiB và 16 triệu pixel.
+Mở [http://localhost:5173](http://localhost:5173) để thử hai origin. Nếu bỏ `VITE_API_URL`, Vite chuyển tiếp `/api/` và `/health` đến FastAPI trên máy. Vite chỉ đọc biến công khai lúc chạy hoặc build. Biến trong `.env` ở thư mục gốc được Compose đọc, còn lệnh Python trực tiếp dùng biến được export.
 
-### Nhận diện video
+## Kiểm thử
 
-1. Chọn **Video MP4**, rồi chọn tệp từ máy hoặc bấm **Thử video mẫu**. Clip mẫu dài 6 giây, được tạo từ ảnh xe buýt bằng hiệu ứng zoom.
-2. Bấm **Nhận diện**. Chờ YOLO xử lý; thời gian chờ phụ thuộc cấu hình máy.
-3. Phát video kết quả ngay trên trang hoặc bấm **Tải MP4 kết quả**.
-
-Bản demo nhận video MP4 từ 5 đến 15 giây, tối đa 25 MiB và 2.073.600 pixel mỗi khung hình. Kết quả là MP4 H.264 không có âm thanh, 10 khung hình/giây và cạnh dài tối đa 640 pixel để giảm thời gian xử lý bằng CPU. YOLO nhận diện đối tượng theo từng khung hình; bản này không gán ID để theo dõi cùng một đối tượng qua nhiều khung hình.
-
-## Quan sát luồng mạng
-
-1. Mở DevTools → **Network**, rồi chạy nhận diện ảnh mẫu.
-2. Chọn `POST /api/detect/image`. Trong **Headers** và **Payload**, tìm mã trạng thái và tệp `file` được gửi bằng `multipart/form-data`.
-3. Trong **Response**, xem `detections` (nhãn, điểm tin cậy và tọa độ `[x1, y1, x2, y2]`), `annotated_image` (ảnh Base64) và `inference_ms`.
-4. Khi chạy ngoài Docker, trình duyệt gửi yêu cầu tới Vite ở cổng `5173`. Vite chuyển tiếp `/api` vào FastAPI ở cổng `8000`, nên trình duyệt chỉ thấy một origin. FastAPI gọi YOLO trong cùng tiến trình, không gửi ảnh tới một API AI từ xa. Vì đây là demo local, HTTP đi qua loopback, không qua Internet hay HTTPS.
-
-`inference_ms` đo thời gian thực hiện lệnh dự đoán, còn thời gian phía trình duyệt tính từ lúc gửi yêu cầu đến khi đọc xong JSON. Phần chênh lệch không phải toàn bộ là độ trễ mạng: nó còn gồm thời gian chờ, giải mã ảnh, vẽ và mã hóa kết quả, v.v.
-
-Với video, xem `POST /api/detect/video`: trình duyệt gửi MP4 bằng `multipart/form-data`, nhưng phản hồi thành công là dữ liệu nhị phân `video/mp4` thay vì JSON. Thời gian trên giao diện tính cả gửi file, xử lý trên máy chủ và tải video kết quả. Đây là xử lý sau khi tải lên, không phải phát trực tiếp trong lúc YOLO đang chạy.
-
-Kiểm tra backend không cần frontend (từ thư mục gốc):
+Từ thư mục gốc, kích hoạt môi trường Python như trên rồi chạy các lệnh dưới đây.
 
 ```sh
-curl -fsS http://127.0.0.1:8000/api/health
-curl -fsS -F 'file=@frontend/public/bus.jpg' http://127.0.0.1:8000/api/detect/image -o result.json
-curl -fsS -F 'file=@frontend/public/bus-demo.mp4' http://127.0.0.1:8000/api/detect/video -o yolo-ket-qua.mp4
+. .venv/bin/activate
+python -m pytest -q
 ```
+
+Tám ca kiểm tra health, OpenAPI, JPEG, tệp rỗng, giả JPG, tệp quá lớn, ngưỡng sai, CORS và MP4. Dùng mô hình thật. [Kết quả Linux](docs/measurements/pytest.txt). Để kiểm tra cả HTTP qua Nginx với Docker đang chạy, dùng `python3 scripts/check_demo.py` hoặc thêm `--decode` khi đã cài Pillow và PyAV.
+
+## Giao diện API
+
+| Phương thức và đường dẫn | Dữ liệu | Kết quả thành công |
+|---|---|---|
+| `GET /health` | Không cần tệp | JSON trạng thái và mô hình. `/api/health` là đường dẫn tương thích. |
+| `GET /api/config` | Không cần tệp | Ngưỡng mặc định và giới hạn dung lượng. |
+| `POST /api/detect/image` | Trường `file` trong `multipart/form-data` | JSON chứa `count`, `counts`, `detections`, `threshold`, `inference_ms` và JPEG Base64 `annotated_image`. Mỗi phần tử gồm `label`, `confidence` và `box` theo pixel x1, y1, x2, y2. |
+| `POST /api/detect/video` | MP4 trong trường `file` | Thân `video/mp4`. Header `X-Video-Summary` chứa JSON gồm frames, counts, peaks, threshold, inference_ms. Header `X-Inference-Ms` ghi tổng thời gian dự đoán. |
+| `GET /docs` | Mở trực tiếp tại miền API | Swagger UI, thử endpoint. |
+
+Hai POST nhận header tùy chọn `X-Confidence` từ 0,01 đến 1, mặc định 0,25. Dùng dấu chấm khi gửi số trong HTTP.
+
+```sh
+BASE=http://127.0.0.1:8080
+curl -fsS -H 'X-Confidence: 0.50' -F 'file=@frontend/public/bus.jpg' "$BASE/api/detect/image" -o result.json
+curl -fsS -D - -F 'file=@frontend/public/bus-demo.mp4' "$BASE/api/detect/video" -o yolo-ket-qua.mp4
+```
+
+## Giới hạn và triển khai
+
+- Ảnh tĩnh JPG/JPEG, PNG, WebP đến 10 MiB và 16 triệu pixel.
+- MP4 dài 5–15 giây, tối đa 25 MiB, 2 073 600 pixel mỗi khung và 1 000 khung nguồn. Kết quả H.264, 10 khung/giây, cạnh dài tối đa 640 pixel, không âm thanh.
+- Upload không có Content-Length trên cloud có thể nhận 411. Các lỗi thường gặp gồm 413 vượt dung lượng hoặc độ phân giải, 415 sai định dạng, 422 tệp rỗng, thời lượng hoặc tham số sai, 429 đang bận. Hãy đọc `detail` và thử lại khi hết bận.
+- [Blueprint](render.yaml) cấu hình Web Service Docker Free và Static Site, tự triển khai từ `main`. Không cần secret cho mô hình. Xem [biến môi trường, hạn mức, triển khai và quay lại bản cũ](docs/deploy.md).
+- Render Free có giới hạn CPU và bộ nhớ. Mỗi tiến trình cloud chỉ nhận một lượt nhận diện đồng thời. Khởi động trước khi demo vài phút. Trong [lần đo trên trình duyệt](docs/measurements/render-log.txt), clip 6 giây mất tổng 52,9 giây. Số liệu phụ thuộc tải máy. Nếu gặp timeout, thử clip ngắn hoặc giảm độ phân giải.
+- Hướng cải tiến là đo lại khi giảm tần suất dự đoán từ 10 xuống 5 khung/giây và so sánh số lượt bỏ sót đối tượng chuyển động nhanh. Cần đánh giá trên nhiều ảnh thay vì suy luận độ chính xác từ một ảnh mẫu.
+
+## Công cụ AI và phạm vi thực hiện
+
+Dự án sử dụng OpenAI Codex để hỗ trợ xây dựng và chỉnh sửa code, chạy kiểm thử, cấu hình Docker và Render, thu thập số liệu và soạn tài liệu. YOLOv8n dùng trọng số có sẵn. Các tệp bắt gói được thu từ lưu lượng kiểm thử của dự án. Trong buổi bảo vệ, người trình bày cần giải thích được mã, số liệu và giới hạn của từng phép đo.
