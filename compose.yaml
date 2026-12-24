@@ -1,25 +1,39 @@
 name: mmt
-
 services:
   backend:
     build:
       context: .
+      dockerfile: Dockerfile
       target: backend
+    environment:
+      MODEL_NAME: ${MODEL_NAME:-yolov8n.pt}
+      MAX_IMAGE_MB: ${MAX_IMAGE_MB:-10}
+      MAX_VIDEO_MB: ${MAX_VIDEO_MB:-25}
+      DEFAULT_CONFIDENCE: ${DEFAULT_CONFIDENCE:-0.25}
+      FRONTEND_ORIGIN: ${COMPOSE_FRONTEND_ORIGIN:-http://127.0.0.1:8080}
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3).close()"]
-      interval: 5s
-      timeout: 4s
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
       retries: 12
       start_period: 30s
 
   frontend:
     build:
       context: .
+      dockerfile: frontend/Dockerfile
       target: frontend
     environment:
       BACKEND_ORIGIN: http://backend:8000
     depends_on:
       backend:
         condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     ports:
       - "127.0.0.1:8080:8080"

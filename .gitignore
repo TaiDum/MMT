@@ -8,3 +8,8 @@ node_modules/
 dist/
 result.json
 yolo-ket-qua.mp4
+.pytest_cache/
+.env.*
+!.env.example
+*.pyc
+*.log.tmp

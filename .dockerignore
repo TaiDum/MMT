@@ -17,3 +17,4 @@ frontend/*
 !frontend/src/**
 !frontend/public/
 !frontend/public/**
+!frontend/Dockerfile

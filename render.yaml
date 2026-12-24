@@ -3,7 +3,32 @@ services:
     name: mmt-yolo-lab
     runtime: docker
     plan: free
+    branch: main
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /api/health
-    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: MODEL_NAME
+        value: yolov8n.pt
+      - key: MAX_IMAGE_MB
+        value: "10"
+      - key: MAX_VIDEO_MB
+        value: "25"
+      - key: DEFAULT_CONFIDENCE
+        value: "0.25"
+      - key: FRONTEND_ORIGIN
+        value: https://mmt-yolo-web-taidum.onrender.com
+  - type: web
+    name: mmt-yolo-web-taidum
+    runtime: static
+    branch: main
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: VITE_API_URL
+        value: https://mmt-yolo-lab.onrender.com
