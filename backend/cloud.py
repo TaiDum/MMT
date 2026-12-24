@@ -1,12 +1,16 @@
-"""Một tiến trình phục vụ cả React và API khi triển khai trên Render."""
+"""API Render, một lượt nhận diện tại một thời điểm."""
 
 from asyncio import Lock
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from main import app
+from main import ORIGIN, app
+
+
+def failure(message, code):
+    headers = {"Access-Control-Allow-Origin": ORIGIN} if ORIGIN else {}
+    return JSONResponse({"detail": message}, status_code=code, headers=headers)
 
 # Cho phép phần bao multipart ngoài giới hạn 25 MiB của tệp video.
 MAX_REQUEST = 26 * 1024 * 1024
@@ -20,14 +24,15 @@ async def limit_uploads(request: Request, call_next):
 
     length = request.headers.get("content-length", "")
     if not length.isdecimal():
-        return JSONResponse({"detail": "Cần gửi Content-Length khi tải tệp lên."}, status_code=411)
+        return failure("Cần gửi Content-Length khi tải tệp lên.", 411)
     if int(length) > MAX_REQUEST:
-        return JSONResponse({"detail": "Dữ liệu gửi lên vượt quá 26 MiB."}, status_code=413)
+        return failure("Dữ liệu gửi lên vượt quá 26 MiB.", 413)
     if processing.locked():
-        return JSONResponse({"detail": "Máy chủ đang xử lý tệp khác. Hãy thử lại sau."}, status_code=429)
+        return failure("Máy chủ đang xử lý tệp khác. Hãy thử lại sau.", 429)
     async with processing:
         return await call_next(request)
 
 
-# Đặt cuối để các đường dẫn /api/ đã khai báo trong main được xét trước.
-app.mount("/", StaticFiles(directory="static", html=True), name="frontend")
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse(ORIGIN or "/docs")

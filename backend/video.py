@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from io import BytesIO
 
@@ -6,7 +7,7 @@ import cv2
 from fastapi import HTTPException
 from numpy import ndarray
 
-MAX_VIDEO_BYTES = 25 * 1024 * 1024
+MAX_VIDEO_BYTES = int(os.getenv("MAX_VIDEO_MB", "25")) * 1024 * 1024
 MIN_SECONDS = 5
 MAX_SECONDS = 15
 MAX_SOURCE_PIXELS = 1920 * 1080

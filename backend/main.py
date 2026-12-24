@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import base64
+import json
+import os
+from collections import Counter
 from contextlib import asynccontextmanager
 from io import BytesIO
 from threading import Lock
@@ -8,7 +11,8 @@ from time import perf_counter
 from typing import TYPE_CHECKING
 
 import cv2
-from fastapi import FastAPI, HTTPException, Response, UploadFile
+from fastapi import FastAPI, Header, HTTPException, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, ImageOps, UnidentifiedImageError
 from PIL.Image import open as open_image
 from pydantic import BaseModel
@@ -19,9 +23,19 @@ from video import MAX_VIDEO_BYTES, render_video
 if TYPE_CHECKING:
     from ultralytics import YOLO
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
+IMAGE_MB = int(os.getenv("MAX_IMAGE_MB", "10"))
+MAX_FILE_BYTES = IMAGE_MB * 1024 ** 2
+VIDEO_MB = MAX_VIDEO_BYTES // 1024 ** 2
+DEFAULT_CONF = float(os.getenv("DEFAULT_CONFIDENCE", "0.25"))
+ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173").rstrip("/")
+if not 0.01 <= DEFAULT_CONF <= 1 or not (1 <= IMAGE_MB <= 10 and 1 <= VIDEO_MB <= 25):
+    raise ValueError("Kiểm tra DEFAULT_CONFIDENCE, MAX_IMAGE_MB và MAX_VIDEO_MB trong .env.example")
+if ORIGIN and (not ORIGIN.startswith(("http://", "https://")) or "*" in ORIGIN or "/" in ORIGIN.split("://")[1]):
+    raise ValueError("FRONTEND_ORIGIN cần một origin cụ thể")
 MAX_PIXELS = 16_000_000
-MODEL_NAME = "yolov8n.pt"
+MODEL_NAME = os.getenv("MODEL_NAME", "yolov8n.pt")
+if MODEL_NAME not in ("yolov8n.pt", "yolov8s.pt"):
+    raise ValueError("Chọn yolov8n.pt hoặc yolov8s.pt")
 model_lock = Lock()
 video_job = Lock()
 
@@ -34,6 +48,9 @@ class Detection(BaseModel):
 
 class ImageResult(BaseModel):
     detections: list[Detection]
+    count: int
+    counts: dict[str, int]
+    threshold: float
     annotated_image: str
     inference_ms: float
 
@@ -49,12 +66,30 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="YOLO Mini Project", lifespan=lifespan)
 
 
+def configure_cors(application):
+    # Chuỗi rỗng chỉ dùng khi làm thí nghiệm CORS ở máy cá nhân.
+    if ORIGIN:
+        application.add_middleware(
+            CORSMiddleware, allow_origins=[ORIGIN], allow_methods=["GET", "POST"],
+            allow_headers=["X-Confidence"], expose_headers=["X-Video-Summary", "X-Inference-Ms"],
+        )
+
+
+configure_cors(app)
+
+
+@app.get("/api/config")
+def config():
+    return {"confidence": DEFAULT_CONF, "image_mb": IMAGE_MB, "video_mb": VIDEO_MB}
+
+
+@app.get("/health")
 @app.get("/api/health")
 def health():
     return {"status": "ok", "model": MODEL_NAME}
 
 
-def detect_image(model: YOLO, contents: bytes) -> ImageResult:
+def detect_image(model: YOLO, contents: bytes, confidence: float) -> ImageResult:
     try:
         with open_image(BytesIO(contents), formats=["JPEG", "PNG", "WEBP"]) as original:
             if getattr(original, "is_animated", False):
@@ -69,7 +104,7 @@ def detect_image(model: YOLO, contents: bytes) -> ImageResult:
 
     with model_lock:
         started = perf_counter()
-        result = model.predict(image, conf=0.25, device="cpu", verbose=False)[0]
+        result = model.predict(image, conf=confidence, device="cpu", verbose=False)[0]
         inference_ms = round((perf_counter() - started) * 1000, 1)
 
     detections = [
@@ -85,14 +120,15 @@ def detect_image(model: YOLO, contents: bytes) -> ImageResult:
         raise HTTPException(500, "Không tạo được ảnh kết quả.")
     image_base64 = base64.b64encode(encoded.tobytes()).decode("ascii")
     return ImageResult(
-        detections=detections,
+        detections=detections, count=len(detections), threshold=confidence,
+        counts=dict(Counter(item.label for item in detections)),
         annotated_image=f"data:image/jpeg;base64,{image_base64}",
         inference_ms=inference_ms,
     )
 
 
 @app.post("/api/detect/image", response_model=ImageResult)
-async def upload_image(file: UploadFile):
+async def upload_image(file: UploadFile, x_confidence: float = Header(DEFAULT_CONF, ge=0.01, le=1)):
     try:
         contents = await file.read(MAX_FILE_BYTES + 1)
     finally:
@@ -100,26 +136,41 @@ async def upload_image(file: UploadFile):
     if not contents:
         raise HTTPException(422, "Tệp ảnh rỗng.")
     if len(contents) > MAX_FILE_BYTES:
-        raise HTTPException(413, "Tệp ảnh vượt quá giới hạn 10 MiB.")
-    return await run_in_threadpool(detect_image, app.state.model, contents)
+        raise HTTPException(413, f"Tệp ảnh vượt quá giới hạn {IMAGE_MB} MiB.")
+    return await run_in_threadpool(detect_image, app.state.model, contents, x_confidence)
 
 
-def detect_video(model: YOLO, contents: bytes) -> bytes:
+def detect_video(model: YOLO, contents: bytes, confidence: float):
     if not video_job.acquire(blocking=False):
         raise HTTPException(429, "Máy chủ đang xử lý một video khác. Hãy thử lại sau.")
     try:
+        counts = Counter()
+        peaks = Counter()
+        frames, seconds = 0, 0.0
+
         def annotate(image):
+            nonlocal frames, seconds
             with model_lock:
-                result = model.predict(image, conf=0.25, device="cpu", verbose=False)[0]
+                start = perf_counter()
+                result = model.predict(image, conf=confidence, device="cpu", verbose=False)[0]
+                seconds += perf_counter() - start
+            by_label = Counter(result.names[int(i)] for i in result.boxes.cls.tolist())
+            counts.update(by_label)
+            for label, n in by_label.items():
+                peaks[label] = max(peaks[label], n)
+            frames += 1
             return result.plot()
 
-        return render_video(contents, annotate)
+        video = render_video(contents, annotate)
+        summary = {"frames": frames, "counts": dict(counts), "peaks": dict(peaks),
+                   "threshold": confidence, "inference_ms": round(seconds * 1000, 1)}
+        return video, summary
     finally:
         video_job.release()
 
 
 @app.post("/api/detect/video", response_class=Response, responses={200: {"content": {"video/mp4": {}}}})
-async def upload_video(file: UploadFile):
+async def upload_video(file: UploadFile, x_confidence: float = Header(DEFAULT_CONF, ge=0.01, le=1)):
     try:
         if not (file.filename or "").lower().endswith(".mp4"):
             raise HTTPException(415, "Vui lòng chọn tệp .mp4.")
@@ -129,6 +180,10 @@ async def upload_video(file: UploadFile):
     if not contents:
         raise HTTPException(422, "Tệp video rỗng.")
     if len(contents) > MAX_VIDEO_BYTES:
-        raise HTTPException(413, "Video vượt quá giới hạn 25 MiB.")
-    video = await run_in_threadpool(detect_video, app.state.model, contents)
-    return Response(video, media_type="video/mp4", headers={"Cache-Control": "no-store"})
+        raise HTTPException(413, f"Video vượt quá giới hạn {VIDEO_MB} MiB.")
+    video, summary = await run_in_threadpool(detect_video, app.state.model, contents, x_confidence)
+    return Response(video, media_type="video/mp4", headers={
+        "Cache-Control": "no-store",
+        "X-Video-Summary": json.dumps(summary, separators=(",", ":")),
+        "X-Inference-Ms": str(summary["inference_ms"]),
+    })
