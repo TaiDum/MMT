@@ -111,7 +111,7 @@ Từ thư mục gốc, kích hoạt môi trường Python như trên rồi chạ
 python -m pytest -q
 ```
 
-Tám ca kiểm tra health, OpenAPI, JPEG, tệp rỗng, giả JPG, tệp quá lớn, ngưỡng sai, CORS và MP4. Dùng mô hình thật. [Kết quả Linux](docs/measurements/pytest.txt). Để kiểm tra cả HTTP qua Nginx với Docker đang chạy, dùng `python3 scripts/check_demo.py` hoặc thêm `--decode` khi đã cài Pillow và PyAV.
+11 bài kiểm thử với mô hình thật bao gồm health check, OpenAPI, JPEG thông thường, JPEG có ảnh phụ và hướng xoay EXIF, PNG và WebP động, tệp rỗng, giả JPG, tệp quá lớn, ngưỡng sai, CORS và MP4. [Kết quả Linux](docs/measurements/pytest.txt). Để kiểm tra cả HTTP qua Nginx với Docker đang chạy, dùng `python3 scripts/check_demo.py` hoặc thêm `--decode` khi đã cài Pillow và PyAV.
 
 ## Giao diện API
 
@@ -133,7 +133,7 @@ curl -fsS -D - -F 'file=@frontend/public/bus-demo.mp4' "$BASE/api/detect/video" 
 
 ## Giới hạn và triển khai
 
-- Ảnh tĩnh JPG/JPEG, PNG, WebP đến 10 MiB và 16 triệu pixel.
+- Ảnh tĩnh JPG/JPEG, PNG, WebP đến 10 MiB và 16 triệu pixel. Với JPEG có ảnh phụ (MPO), ứng dụng đọc ảnh chính và áp dụng hướng xoay EXIF. Ảnh lớn được thu nhỏ theo tỷ lệ để cạnh dài tối đa 1 600 pixel, giúp giảm bộ nhớ trên Render Free. Tọa độ khung được tính trên ảnh kết quả. PNG và WebP động trả lỗi 415.
 - MP4 dài 5–15 giây, tối đa 25 MiB, 2 073 600 pixel mỗi khung và 1 000 khung nguồn. Kết quả H.264, 10 khung/giây, cạnh dài tối đa 640 pixel, không âm thanh.
 - Upload không có Content-Length trên cloud có thể nhận 411. Các lỗi thường gặp gồm 413 vượt dung lượng hoặc độ phân giải, 415 sai định dạng, 422 tệp rỗng, thời lượng hoặc tham số sai, 429 đang bận. Hãy đọc `detail` và thử lại khi hết bận.
 - [Blueprint](render.yaml) cấu hình Web Service Docker Free và Static Site, tự triển khai từ `main`. Không cần secret cho mô hình. Xem [biến môi trường, hạn mức, triển khai và quay lại bản cũ](docs/deploy.md).
