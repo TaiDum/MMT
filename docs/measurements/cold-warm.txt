@@ -1,0 +1,7 @@
+Last known test response 04:41:19 UTC. Two separate curl processes, seconds, GET https://mmt-yolo-lab.onrender.com/health.
+Thu Dec 24 04:57:42 UTC 2026
+DNS TCP TLS TTFB Total HTTP
+Thu Dec 24 04:57:42 UTC 2026
+0.031679 0.065029 0.104258 26.449974 26.451372 200
+Thu Dec 24 04:58:08 UTC 2026
+0.012284 0.038180 0.073607 0.708974 0.709219 200

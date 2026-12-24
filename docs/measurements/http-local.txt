@@ -1,0 +1,75 @@
+Thu Dec 24 04:10:06 UTC 2026
+$ ss -ltnp | grep :8000
+LISTEN 0      2048       127.0.0.1:8000      0.0.0.0:*    users:(("python",pid=397141,fd=6))
+$ curl -v -F file=@20233628_test.jpg http://localhost:8000/api/detect/image
+* Host localhost:8000 was resolved.
+* IPv6: ::1
+* IPv4: 127.0.0.1
+*   Trying [::1]:8000...
+* connect to ::1 port 8000 from ::1 port 41330 failed: Connection refused
+*   Trying 127.0.0.1:8000...
+* Established connection to localhost (127.0.0.1 port 8000) from 127.0.0.1 port 39934
+* using HTTP/1.x
+> POST /api/detect/image HTTP/1.1
+> Host: localhost:8000
+> User-Agent: curl/8.18.0
+> Accept: */*
+> Content-Length: 137626
+> Content-Type: multipart/form-data; boundary=------------------------c11olx2Jyf06NCGvymMmdk
+>
+} [65325 bytes data]
+* upload completely sent off: 137626 bytes
+< HTTP/1.1 200 OK
+< date: Thu, 24 Dec 2026 04:10:05 GMT
+< server: uvicorn
+< content-length: 311933
+< content-type: application/json
+<
+* Connection #0 to host localhost:8000 left intact
+{'detections': [{'label': 'bus', 'confidence': 0.8729, 'box': [23.0, 231.2, 804.9, 756.6]}, {'label': 'person', 'confidence': 0.8652, 'box': [48.5, 398.6, 245.4, 902.7]}, {'label': 'person', 'confidence': 0.8541, 'box': [669.5, 392.6, 809.7, 877.1]}, {'label': 'person', 'confidence': 0.8254, 'box': [221.5, 405.8, 345.0, 857.6]}, {'label': 'person', 'confidence': 0.2677, 'box': [0.0, 550.5, 63.0, 873.4]}], 'count': 5, 'counts': {'bus': 1, 'person': 4}, 'threshold': 0.25, 'inference_ms': 192.9}
+GET /api/config với Origin http://localhost:5173 khi tắt CORS
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:10:05 GMT
+server: uvicorn
+content-length: 47
+content-type: application/json
+
+{"confidence":0.25,"image_mb":10,"video_mb":25}
+Văn bản giả JPG
+HTTP/1.1 415 Unsupported Media Type
+date: Thu, 24 Dec 2026 04:10:05 GMT
+server: uvicorn
+content-length: 74
+content-type: application/json
+
+{"detail":"Không đọc được ảnh JPG, PNG hoặc WebP hợp lệ."}
+HTTP/1.1 100 Continue
+
+HTTP/1.1 413 Request Entity Too Large
+date: Thu, 24 Dec 2026 04:10:05 GMT
+server: uvicorn
+content-length: 58
+content-type: application/json
+
+{"detail":"Tệp ảnh vượt quá giới hạn 10 MiB."}
+Clip 6 giây, thêm atom free của MP4 để cô lập chi phí truyền tệp 20 MB
+20000000 20MB.mp4
+HTTP/1.1 100 Continue
+
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:10:05 GMT
+server: uvicorn
+cache-control: no-store
+x-video-summary: {"frames":60,"counts":{"person":212,"bus":65},"peaks":{"person":4,"bus":2},"threshold":0.25,"inference_ms":5623.5}
+x-inference-ms: 5623.5
+content-length: 755728
+content-type: video/mp4
+
+HTTP 200, upload 20000212 byte; total 6.101600 s
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:10:11 GMT
+server: uvicorn
+content-length: 36
+content-type: application/json
+
+{"status":"ok","model":"yolov8n.pt"}

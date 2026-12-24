@@ -1,0 +1,45 @@
+Thu Dec 24 04:50:11 UTC 2026
+NAME             IMAGE                                                                     COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+mmt-backend-1    sha256:e8c2385a587bdf5997e5b5c9f45c4e02ca30e53d4b6db9dad5ef78972beedc44   "python -m uvicorn m…"   backend    40 minutes ago   Up 40 minutes (healthy)   8000/tcp
+mmt-frontend-1   sha256:9f481000ac2549e1bc297936c2577bb37d7c564af442c07b9756ddb09e1b35b5   "/docker-entrypoint.…"   frontend   40 minutes ago   Up 40 minutes (healthy)   80/tcp, 127.0.0.1:8080->8080/tcp
+uid=10001(yolo) gid=10001(yolo) groups=10001(yolo)
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+HTTP/1.1 200 OK
+Server: nginx/1.28.3
+Date: Thu, 24 Dec 2026 04:50:15 GMT
+Content-Type: application/json
+Content-Length: 36
+Connection: keep-alive
+vary: Origin
+
+{"status":"ok","model":"yolov8n.pt"}
+
+Thu Dec 24 04:51:17 UTC 2026
+Docker runtime=cloud, 1 CPU, 512 MiB, PORT=10001
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+Update Settings with 'yolo settings key=value', i.e. 'yolo settings runs_dir=path/to/dir'. For help see https://docs.ultralytics.com/usage/settings
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:10001 (Press CTRL+C to quit)
+INFO:     172.17.0.1:57640 - "GET /health HTTP/1.1" 200 OK
+{"status":"ok","model":"yolov8n.pt"}
+HTTP/1.1 307 Temporary Redirect
+date: Thu, 24 Dec 2026 04:51:20 GMT
+server: uvicorn
+content-length: 0
+location: https://mmt-yolo-web-taidum.onrender.com
+vary: Origin
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:51:20 GMT
+server: uvicorn
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+access-control-allow-methods: GET, POST
+access-control-max-age: 600
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type, X-Confidence
+access-control-allow-origin: https://mmt-yolo-web-taidum.onrender.com
+content-length: 2
+content-type: text/plain; charset=utf-8
+
+OK
+{'page': '200', 'health': '200', 'image': '200', 'video': '200', 'invalid_image': '415', 'invalid_video': '415', 'empty_video': '422'}

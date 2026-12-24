@@ -1,0 +1,29 @@
+Thu Dec 24 04:39:45 UTC 2026
+tcpdump: listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+mmt-yolo-lab.onrender.com. 0	IN	A	216.24.57.16
+mmt-yolo-lab.onrender.com. 0	IN	A	216.24.57.18
+curl /api/detect/image  -F file=@20233628_test.jpg  X-Confidence 0.25
+HTTP/2 200
+date: Thu, 24 Dec 2026 04:39:48 GMT
+content-type: application/json
+access-control-allow-origin: https://mmt-yolo-web-taidum.onrender.com
+access-control-expose-headers: X-Video-Summary, X-Inference-Ms
+cf-cache-status: DYNAMIC
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+alt-svc: h3=":443"; ma=86400
+
+Status=200 total=2.093148s upload=137626B
+286 packets captured
+286 packets received by filter
+0 packets dropped by kernel
+1	192.168.5.15	192.168.5.2	Standard query 0x44b1 A mmt-yolo-lab.onrender.com OPT
+2	192.168.5.2	192.168.5.15	Standard query response 0x44b1 A mmt-yolo-lab.onrender.com A 216.24.57.16 A 216.24.57.18
+3	192.168.5.15	216.24.57.16	49763 → 443 [SYN] Seq=0 Win=64240 Len=0 MSS=1460 SACK_PERM TSval=1732566458 TSecr=0 WS=512
+4	216.24.57.16	192.168.5.15	443 → 49763 [SYN, ACK] Seq=0 Ack=1 Win=29184 Len=0 MSS=1460 SACK_PERM TSval=2184728987 TSecr=1732566458 WS=128
+5	192.168.5.15	216.24.57.16	49763 → 443 [ACK] Seq=1 Ack=1 Win=64512 Len=0 TSval=1732566491 TSecr=2184728987
+7	192.168.5.15	216.24.57.16	Client Hello (SNI=mmt-yolo-lab.onrender.com)	mmt-yolo-lab.onrender.com
+9	216.24.57.16	192.168.5.15	Server Hello, Change Cipher Spec
+{'detections': [{'label': 'bus', 'confidence': 0.8734, 'box': [22.9, 231.3, 805.0, 756.8]}, {'label': 'person', 'confidence': 0.8657, 'box': [48.6, 398.6, 245.3, 902.7]}, {'label': 'person', 'confidence': 0.8528, 'box': [669.5, 392.2, 809.7, 877.0]}, {'label': 'person', 'confidence': 0.8252, 'box': [221.5, 405.8, 345.0, 857.5]}, {'label': 'person', 'confidence': 0.2611, 'box': [0.0, 550.5, 63.0, 873.4]}, {'label': 'stop sign', 'confidence': 0.2551, 'box': [0.1, 254.5, 32.6, 324.9]}], 'count': 6, 'counts': {'bus': 1, 'person': 4, 'stop sign': 1}, 'threshold': 0.25, 'inference_ms': 1393.9}

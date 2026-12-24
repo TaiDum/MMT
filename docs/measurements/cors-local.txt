@@ -1,0 +1,30 @@
+curl -i -H 'Origin: http://localhost:5173' http://localhost:8001/health
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:43:32 GMT
+server: uvicorn
+content-length: 36
+content-type: application/json
+
+{"status":"ok","model":"yolov8n.pt"}
+curl -i -H 'Origin: http://localhost:5173' http://localhost:8000/health
+HTTP/1.1 200 OK
+date: Thu, 24 Dec 2026 04:43:32 GMT
+server: uvicorn
+content-length: 36
+content-type: application/json
+access-control-expose-headers: X-Video-Summary, X-Inference-Ms
+access-control-allow-origin: http://localhost:5173
+vary: Origin
+
+{"status":"ok","model":"yolov8n.pt"}
+Log 24/12/2026 của hai API (chỉ trích các dòng thí nghiệm giữa localhost:5173 và hai cổng).
+Trình duyệt thử qua DevTools Eruda lúc 04:43:41 UTC.
+8001 (FRONTEND_ORIGIN rỗng)
+INFO: 127.0.0.1:56788 - "GET /health HTTP/1.1" 200 OK
+Console: http://localhost:8001/health → TypeError: Failed to fetch
+8000 (FRONTEND_ORIGIN=http://localhost:5173)
+INFO: 127.0.0.1:46202 - "GET /health HTTP/1.1" 200 OK
+
+Thí nghiệm trước đó với CORS tắt tại 8000, trích log mmt-week1.
+INFO: 127.0.0.1:59192 - "GET /api/config HTTP/1.1" 200 OK
+INFO: 127.0.0.1:34832 - "OPTIONS /api/detect/image HTTP/1.1" 405 Method Not Allowed

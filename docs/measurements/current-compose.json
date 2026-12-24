@@ -1,0 +1,86 @@
+{
+  "base_url": "http://127.0.0.1:8080",
+  "frontend": "http://127.0.0.1:8080",
+  "utc": "2026-12-24T04:53:51+00:00",
+  "page": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "text/html",
+    "size_upload": 0,
+    "size_download": 476,
+    "time_starttransfer": 0.026056,
+    "time_total": 0.026323
+  },
+  "health": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 0,
+    "size_download": 36,
+    "time_starttransfer": 0.006786,
+    "time_total": 0.00694
+  },
+  "image": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 311934,
+    "time_starttransfer": 1.73854,
+    "time_total": 1.746994,
+    "labels": {
+      "bus": 1,
+      "person": 4
+    },
+    "inference_ms": 1029.1
+  },
+  "video": {
+    "http_code": "200",
+    "http_version": "1.1",
+    "content_type": "video/mp4",
+    "size_upload": 761863,
+    "size_download": 755728,
+    "time_starttransfer": 7.524296,
+    "time_total": 7.544999,
+    "summary": {
+      "frames": 60,
+      "counts": {
+        "person": 212,
+        "bus": 65
+      },
+      "peaks": {
+        "person": 4,
+        "bus": 2
+      },
+      "threshold": 0.25,
+      "inference_ms": 6706.2
+    }
+  },
+  "invalid_image": {
+    "http_code": "415",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 761863,
+    "size_download": 74,
+    "time_starttransfer": 0.02777,
+    "time_total": 0.027994
+  },
+  "invalid_video": {
+    "http_code": "415",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 137616,
+    "size_download": 41,
+    "time_starttransfer": 0.005378,
+    "time_total": 0.005538
+  },
+  "empty_video": {
+    "http_code": "422",
+    "http_version": "1.1",
+    "content_type": "application/json",
+    "size_upload": 173,
+    "size_download": 32,
+    "time_starttransfer": 0.002654,
+    "time_total": 0.00281
+  }
+}

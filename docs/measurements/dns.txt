@@ -1,0 +1,8 @@
+mmt-yolo-web-taidum.onrender.com. 300 IN CNAME	gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com. 288	IN CNAME gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 253 IN A	216.24.57.16
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 253 IN A	216.24.57.18
+mmt-yolo-lab.onrender.com. 300	IN	CNAME	gcp-us-west1-1.origin.onrender.com.
+gcp-us-west1-1.origin.onrender.com. 15 IN CNAME	gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net.
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 82 IN A 216.24.57.18
+gcp-us-west1-1.origin.onrender.com.cdn.cloudflare.net. 82 IN A 216.24.57.16

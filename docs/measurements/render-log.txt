@@ -1,0 +1,22 @@
+Trích Render Dashboard → mmt-yolo-lab → Logs, 24/12/2026 (UTC+7).
+Giữ giờ, phương thức, đường dẫn và trạng thái. Đã bỏ địa chỉ máy khách.
+Cùng bản d193d84, instance 8nljb.
+
+curl mô phỏng preflight từ origin được phép và origin khác, sau đó thử giới hạn
+11:40:01 OPTIONS /api/detect/image HTTP/1.1 200 OK
+11:40:01 OPTIONS /api/detect/image HTTP/1.1 400 Bad Request
+11:40:05 POST /api/detect/image HTTP/1.1 413 Request Entity Too Large
+11:40:06 POST /api/detect/video HTTP/1.1 422 Unprocessable Entity
+
+Trình duyệt trên https://mmt-yolo-web-taidum.onrender.com
+11:40:18 OPTIONS /api/detect/image HTTP/1.1 200 OK
+11:40:20 POST /api/detect/image HTTP/1.1 200 OK
+11:40:26 OPTIONS /api/detect/video HTTP/1.1 200 OK
+11:41:19 POST /api/detect/video HTTP/1.1 200 OK
+
+Các số trên giao diện
+Ảnh bus.jpg ở ngưỡng 0,25, 6 khung, predict 790 ms, tổng 1755 ms.
+Video bus-demo.mp4, 60 khung, predict 44,14 s, tổng 52,9 s.
+Nhãn       Lượt phát hiện    Nhiều nhất/khung
+person     212               4
+bus         65               2

@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+cachedir: .pytest_cache
+rootdir: /tmp/lab
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 8 items
+
+../tmp/lab/backend/test_api.py::test_health PASSED                       [ 12%]
+../tmp/lab/backend/test_api.py::test_image PASSED                        [ 25%]
+../tmp/lab/backend/test_api.py::test_bad_image[0-422] PASSED             [ 37%]
+../tmp/lab/backend/test_api.py::test_bad_image[8-415] PASSED             [ 50%]
+../tmp/lab/backend/test_api.py::test_bad_image[10485761-413] PASSED      [ 62%]
+../tmp/lab/backend/test_api.py::test_threshold PASSED                    [ 75%]
+../tmp/lab/backend/test_api.py::test_preflight PASSED                    [ 87%]
+../tmp/lab/backend/test_api.py::test_video PASSED                        [100%]
+
+============================== 8 passed in 16.16s ==============================

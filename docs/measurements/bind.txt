@@ -1,0 +1,13 @@
+Thử bản sao cùng image trên mạng mmt_default, chỉ thay địa chỉ bind
+Thu Dec 24 04:10:42 UTC 2026
+/mmt-bind-test healthy
+LISTEN 0      2048       127.0.0.1:8000       0.0.0.0:*    users:(("python",pid=397655,fd=6))
+b'{"status":"ok","model":"yolov8n.pt"}'
+Từ frontend gọi bản sao
+Connecting to mmt-bind-test:8000 (172.18.0.4:8000)
+wget: can't connect to remote host (172.18.0.4): Connection refused
+Từ frontend gọi backend gốc (0.0.0.0)
+Connecting to backend:8000 (172.18.0.2:8000)
+{"status":"ok","model":"yolov8n.pt"}writing to stdout
+-                    100% |********************************|    36  0:00:00 ETA
+written to stdout

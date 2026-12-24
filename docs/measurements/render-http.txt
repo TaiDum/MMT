@@ -1,0 +1,80 @@
+Thu Dec 24 04:40:00 UTC 2026
+GET /health (curl -v)
+* ALPN: curl offers h2,http/1.1
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+*   subject: CN=onrender.com
+*   start date: Nov 19 21:53:13 2026 GMT
+*   expire date: Feb 17 22:53:10 2027 GMT
+*   issuer: C=US; O=Google Trust Services; CN=WE1
+* using HTTP/2
+* [HTTP/2] [1] OPENED stream for https://mmt-yolo-lab.onrender.com/health
+* [HTTP/2] [1] [:method: GET]
+* [HTTP/2] [1] [:scheme: https]
+* [HTTP/2] [1] [:authority: mmt-yolo-lab.onrender.com]
+* [HTTP/2] [1] [:path: /health]
+* [HTTP/2] [1] [user-agent: curl/8.18.0]
+* [HTTP/2] [1] [accept: */*]
+> GET /health HTTP/2
+< HTTP/2 200
+{"status":"ok","model":"yolov8n.pt"}
+
+Preflight
+Origin: https://mmt-yolo-web-taidum.onrender.com, Access-Control-Request-Method: POST, Access-Control-Request-Headers: x-confidence
+HTTP/2 200
+date: Thu, 24 Dec 2026 04:40:01 GMT
+content-type: text/plain; charset=utf-8
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type, X-Confidence
+access-control-allow-methods: GET, POST
+access-control-allow-origin: https://mmt-yolo-web-taidum.onrender.com
+access-control-max-age: 600
+cf-cache-status: DYNAMIC
+server: cloudflare
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+alt-svc: h3=":443"; ma=86400
+
+OK
+Origin: https://example.org, Access-Control-Request-Method: POST, Access-Control-Request-Headers: x-confidence
+HTTP/2 400
+date: Thu, 24 Dec 2026 04:40:01 GMT
+content-type: text/plain; charset=utf-8
+access-control-allow-headers: Accept, Accept-Language, Content-Language, Content-Type, X-Confidence
+access-control-allow-methods: GET, POST
+access-control-max-age: 600
+cf-cache-status: DYNAMIC
+server: cloudflare
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+alt-svc: h3=":443"; ma=86400
+
+Disallowed CORS origin
+MP4 thử 16 giây tạo bằng PyAV
+Tệp ảnh 11 MiB
+11534336 over.jpg
+HTTP/2 413
+date: Thu, 24 Dec 2026 04:40:05 GMT
+content-type: application/json
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+cf-cache-status: DYNAMIC
+alt-svc: h3=":443"; ma=86400
+
+{"detail":"Tệp ảnh vượt quá giới hạn 10 MiB."}
+MP4 16 s
+HTTP/2 422
+date: Thu, 24 Dec 2026 04:40:06 GMT
+content-type: application/json
+cf-cache-status: DYNAMIC
+server: cloudflare
+vary: Origin
+vary: Accept-Encoding
+x-render-origin-server: uvicorn
+alt-svc: h3=":443"; ma=86400
+
+{"detail":"Video phải dài từ 5 đến 15 giây."}
+{"status":"ok","model":"yolov8n.pt"} 200
