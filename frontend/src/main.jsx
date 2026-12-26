@@ -192,7 +192,7 @@ function App() {
     <main>
       <header>
         <p className="eyebrow">MINI PROJECT MẠNG MÁY TÍNH</p>
-        <h1>YOLO Lab</h1>
+        <h1>Nguyễn Đức Tài 20233628</h1>
         <p>Gửi ảnh hoặc video ngắn để xem YOLO tìm thấy gì.</p>
       </header>
       <Detector key={mode} mode={mode} onModeChange={setMode} />
