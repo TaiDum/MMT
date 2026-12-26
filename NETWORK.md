@@ -141,9 +141,9 @@ Trang React chạy ở `https://mmt-yolo-web-taidum.onrender.com`, API ở `http
 
 [Log Render](docs/measurements/render-log.txt) ghi OPTIONS lúc 11:40:18 và POST ảnh lúc 11:40:20, đều 200. Với video, OPTIONS lúc 11:40:26 và POST hoàn tất lúc 11:41:19. [Phép thử header bằng curl](docs/measurements/render-http.txt) nhận 200 với origin đúng và 400 khi thử `https://example.org`. Phản hồi video cho phép JavaScript đọc `X-Video-Summary` và `X-Inference-Ms`. CORS không ngăn client ngoài trình duyệt tự gửi POST.
 
-[Ảnh DevTools Eruda khi gửi lại OPTIONS](docs/preflight.jpg) ghi phản hồi thật từ API. Để xem rõ các header mà trình duyệt tự quản lý, proxy thử nghiệm cục bộ gửi lại cùng Origin, phương thức và tên header đến Render. Đây là lần đo riêng lúc 11:58:31. Hai cặp OPTIONS và POST tự động của ứng dụng web được đối chiếu bằng log Render ở trên.
+[Ảnh Chrome DevTools → Network](docs/preflight.jpg) ghi trực tiếp yêu cầu OPTIONS do JavaScript trên Static Site tạo ra lúc 22:21:39 ngày 26/12/2026 (UTC+7). Yêu cầu dùng HTTP/2 đến `216.24.57.16:443`, có trạng thái 200 OK và các header CORS trong bảng. Chrome ghi thời gian preflight khoảng 239 ms. POST ảnh tiếp theo cũng trả 200, giao diện hiển thị 6 đối tượng với thời gian suy luận 1 390,4 ms và tổng thời gian phía trình duyệt 2 698 ms. Ảnh được cắt phần DevTools để bỏ thông tin hồ sơ Chrome.
 
-![Header CORS khi gửi lại OPTIONS qua proxy thử nghiệm](docs/preflight.jpg)
+![Chrome DevTools ghi OPTIONS và Access-Control-Allow của API Render](docs/preflight.jpg)
 
 Để xem trực tiếp, mở DevTools → Network ở cửa sổ riêng tư mới, chọn All và bỏ bộ lọc ẩn preflight nếu có. Nhận diện ảnh mẫu, mở hàng OPTIONS và so sánh Request Headers với Response Headers. Nếu chỉ có POST, có thể kết quả preflight vẫn còn được lưu.
 
