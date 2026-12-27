@@ -5,7 +5,7 @@ Mở [website](https://mmt-yolo-web-taidum.onrender.com/) và [health](https://m
 | Phút | Thao tác | Nội dung cần giải thích |
 |---|---|---|
 | 0–1 | Nêu bài toán, mở hai tên miền và health | Static Site cung cấp React. FastAPI nạp YOLO một lần và chạy bằng CPU. |
-| 1–2 | Chọn ảnh mẫu và nhận diện ở 25% | Phân biệt GET ảnh mẫu, OPTIONS và POST. Chỉ trường file, JSON, điểm tin cậy và tọa độ. |
+| 1–2 | Dùng Chọn ảnh để mở tệp mẫu đã tải về máy, nhận diện ở 25% | Chỉ GET /health, OPTIONS và POST. Giải thích trường file, JSON, nhãn tiếng Việt, điểm tin cậy và tọa độ. |
 | 2–3 | Thử lại 50%, sau đó chuyển sang clip mẫu 6 giây | Ngưỡng thay đổi số khung giữ lại. Bắt đầu video sớm để trình bày trong lúc chờ. |
 | 3–4 | Đi qua sơ đồ | DNS, bắt tay TCP, TLS, cổng HTTPS 443, proxy của Render và PORT. Đối chiếu với Nginx cổng 8080 và Docker DNS. |
 | 4–5 | Phát hoặc tải MP4, đọc bảng đếm | Phân biệt lượt phát hiện ở nhiều khung với số cá thể. So sánh thời gian YOLO với tổng thời gian. |
