@@ -4,8 +4,24 @@ import './style.css'
 
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 const MEDIA = {
-  image: { label: 'ảnh', accept: 'image/jpeg,image/png,image/webp', hint: 'JPG, PNG, WebP', sample: 'bus.jpg' },
-  video: { label: 'video', accept: 'video/mp4,.mp4', hint: 'MP4 · 5–15 giây', sample: 'bus-demo.mp4' },
+  image: { label: 'ảnh', accept: 'image/jpeg,image/png,image/webp', hint: 'JPG, PNG, WebP' },
+  video: { label: 'video', accept: 'video/mp4,.mp4', hint: 'MP4 · 5–15 giây' },
+}
+
+async function waitForApi() {
+  // Chỉ kiểm tra khi người dùng nhận diện. Render Free có thể cần khởi động lại.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(API + '/health', {
+        cache: 'no-store', signal: AbortSignal.timeout(25000),
+      })
+      if (response.ok && (await response.json()).status === 'ok') return
+    } catch {
+      // Có thể đang khởi động hoặc kết nối tạm thời gián đoạn.
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)))
+  }
+  throw new Error('Máy chủ nhận diện chưa sẵn sàng. Vui lòng chờ một chút rồi thử lại.')
 }
 
 function MediaPanel({ title, src, placeholder, description, isVideo, onError }) {
@@ -39,7 +55,10 @@ function Detector({ mode, onModeChange }) {
   useEffect(() => {
     const controller = new AbortController()
     fetch(API + '/api/config', { signal: controller.signal })
-      .then(response => response.json()).then(setLimits).catch(() => {})
+      .then(response => {
+        if (!response.ok) throw new Error()
+        return response.json()
+      }).then(setLimits).catch(() => {})
     return () => controller.abort()
   }, [mode])
   const isVideo = mode === 'video'
@@ -59,31 +78,18 @@ function Detector({ mode, onModeChange }) {
     setFile(issue ? null : nextFile)
   }
 
-  async function selectSample() {
-    setBusy('sample')
-    setError('')
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}${config.sample}`)
-      if (!response.ok) throw new Error()
-      const blob = await response.blob()
-      selectFile(new File([blob], config.sample, { type: blob.type }))
-    } catch {
-      setError(`Không tải được ${config.label} mẫu. Bạn có thể chọn tệp từ máy.`)
-    } finally {
-      setBusy('')
-    }
-  }
-
   async function detect(event) {
     event.preventDefault()
     if (!file || busy) return
     setResult(null)
     setError('')
-    setBusy('detect')
+    setBusy('connect')
     const body = new FormData()
     body.append('file', file)
-    const started = performance.now()
     try {
+      await waitForApi()
+      setBusy('detect')
+      const started = performance.now()
       const response = await fetch(`${API}/api/detect/${mode}`, {
         method: 'POST', body, headers: { 'X-Confidence': String(confidence) },
       })
@@ -98,13 +104,16 @@ function Detector({ mode, onModeChange }) {
       if (!data || (isVideo && !data.video.size)) throw new Error('API không trả kết quả đúng định dạng.')
       setResult({ ...data, elapsedMs: Math.round(performance.now() - started) })
     } catch (problem) {
-      setError(problem instanceof TypeError ? 'Không kết nối được API. Kiểm tra backend và thử lại.' : problem.message)
+      setError(problem instanceof TypeError
+        ? 'Kết nối tới máy chủ nhận diện bị gián đoạn. Hãy thử lại sau một chút.'
+        : problem.message)
     } finally {
       setBusy('')
     }
   }
 
   const counts = Object.entries(result?.counts || {}).sort((a, b) => b[1] - a[1])
+  const displayLabel = label => result?.labels_vi?.[label] || label
 
   return (
     <>
@@ -132,14 +141,15 @@ function Detector({ mode, onModeChange }) {
                 event.target.value = ''
               }} />
           </label>
-          <button type="button" onClick={selectSample} disabled={Boolean(busy)}>Thử {config.label} mẫu</button>
-          <button className="primary" disabled={!file || Boolean(busy)}>{busy === 'detect' ? 'Đang xử lý…' : 'Nhận diện'}</button>
+          <button className="primary" disabled={!file || Boolean(busy)}>
+            {busy === 'connect' ? 'Đang kết nối…' : busy === 'detect' ? 'Đang xử lý…' : 'Nhận diện'}
+          </button>
         </div>
       </form>
       <p className="hint">Điểm tin cậy là dự đoán của mô hình. Ngưỡng thấp có thể tạo thêm khung sai, ngưỡng cao có thể bỏ sót đối tượng.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="notice" role="status">
-        {busy === 'sample' ? `Đang tải ${config.label} mẫu…` : busy === 'detect' && isVideo
+        {busy === 'connect' ? 'Đang kiểm tra máy chủ. Có thể phải chờ dịch vụ miễn phí khởi động.' : busy === 'detect' && isVideo
           ? 'YOLO đang xử lý video. Kết quả sẽ hiện khi xử lý xong.' : ''}
       </div>
 
@@ -153,13 +163,13 @@ function Detector({ mode, onModeChange }) {
       {result && !isVideo && (
         <section className="panel stats" aria-label="Thống kê kết quả" aria-live="polite">
           <h2>{result.detections.length ? `Phát hiện ${result.detections.length} đối tượng` : 'Không phát hiện đối tượng'}</h2>
-          <p>{counts.map(([label, total]) => `${label}: ${total}`).join(' · ') || 'Không có kết quả vượt ngưỡng tin cậy.'}</p>
+          <p>{counts.map(([label, total]) => `${displayLabel(label)}: ${total}`).join(' · ') || 'Không có kết quả vượt ngưỡng tin cậy.'}</p>
           {result.detections.length > 0 && <details open>
             <summary>Độ tin cậy và tọa độ từng khung</summary>
             <div className="table-wrap"><table>
               <thead><tr><th>Nhãn</th><th>Tin cậy</th><th>Khung (x₁, y₁, x₂, y₂)</th></tr></thead>
               <tbody>{result.detections.map((item, n) =>
-                <tr key={n}><td>{item.label}</td><td>{(item.confidence * 100).toFixed(1)}%</td><td>{item.box.join(', ')}</td></tr>
+                <tr key={n}><td>{item.label_vi || displayLabel(item.label)}</td><td>{(item.confidence * 100).toFixed(1)}%</td><td>{item.box.join(', ')}</td></tr>
               )}</tbody>
             </table></div>
           </details>}
@@ -174,7 +184,7 @@ function Detector({ mode, onModeChange }) {
             {counts.length ? <div className="table-wrap"><table>
               <thead><tr><th>Nhãn</th><th>Lượt phát hiện</th><th>Nhiều nhất trong một khung</th></tr></thead>
               <tbody>{counts.map(([label, total]) =>
-                <tr key={label}><td>{label}</td><td>{total}</td><td>{result.peaks[label]}</td></tr>)}</tbody>
+                <tr key={label}><td>{displayLabel(label)}</td><td>{total}</td><td>{result.peaks[label]}</td></tr>)}</tbody>
             </table></div> : <p>Không phát hiện đối tượng vượt ngưỡng.</p>}
             <p>Cùng một đối tượng có thể xuất hiện trong nhiều khung. Mỗi lần xuất hiện được tính một lượt.</p>
           </>}
