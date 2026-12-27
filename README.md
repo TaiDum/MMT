@@ -11,9 +11,9 @@
 ## Thử nhanh
 
 1. Mở trang và đợi [API](https://mmt-yolo-lab.onrender.com/health) trả `status: ok`. Render Free có thể cần khởi động lại sau thời gian nghỉ.
-2. Chọn **Thử ảnh mẫu**, giữ ngưỡng 25%, bấm **Nhận diện**. Đọc từng nhãn, điểm tin cậy và khung. Tăng lên 50% rồi gửi lại để so sánh.
-3. Chọn **Video MP4 → Thử video mẫu → Nhận diện**. Khi xử lý xong, phát hoặc tải video, xem tổng lượt theo lớp và số lượng lớn nhất trong một khung.
-4. Khi thử tệp riêng, chỉ gửi dữ liệu được phép chia sẻ. Mẫu là [ảnh xe buýt của Ultralytics](https://ultralytics.com/images/bus.jpg) và clip 6 giây phóng dần từ ảnh đó.
+2. Chọn **Chọn ảnh** để mở tệp trên máy, giữ ngưỡng 25%, bấm **Nhận diện**. Đọc nhãn tiếng Việt, điểm tin cậy và khung. Tăng lên 50% rồi gửi lại để so sánh.
+3. Chọn **Video MP4 → Chọn video → Nhận diện**. Khi xử lý xong, phát hoặc tải video, xem tổng lượt theo lớp và số lượng lớn nhất trong một khung.
+4. Chỉ gửi dữ liệu được phép chia sẻ. Có thể tải [ảnh kiểm thử](frontend/public/bus.jpg) và [clip kiểm thử 6 giây](frontend/public/bus-demo.mp4) trong kho về máy rồi chọn tệp bằng giao diện. Ảnh gốc là [ảnh xe buýt của Ultralytics](https://ultralytics.com/images/bus.jpg).
 
 | Ảnh và thống kê trên Render | Video và bảng đếm trên Render |
 |---|---|
@@ -119,11 +119,13 @@ python -m pytest -q
 |---|---|---|
 | `GET /health` | Không cần tệp | JSON trạng thái và mô hình. `/api/health` là đường dẫn tương thích. |
 | `GET /api/config` | Không cần tệp | Ngưỡng mặc định và giới hạn dung lượng. |
-| `POST /api/detect/image` | Trường `file` trong `multipart/form-data` | JSON chứa `count`, `counts`, `detections`, `threshold`, `inference_ms` và JPEG Base64 `annotated_image`. Mỗi phần tử gồm `label`, `confidence` và `box` theo pixel x1, y1, x2, y2. |
-| `POST /api/detect/video` | MP4 trong trường `file` | Thân `video/mp4`. Header `X-Video-Summary` chứa JSON gồm frames, counts, peaks, threshold, inference_ms. Header `X-Inference-Ms` ghi tổng thời gian dự đoán. |
+| `POST /api/detect/image` | Trường `file` trong `multipart/form-data` | JSON chứa `count`, `counts`, `detections`, `labels_vi`, `threshold`, `inference_ms` và JPEG Base64 `annotated_image`. Mỗi phần tử gồm `label` (tên COCO), `label_vi`, `confidence` và `box` theo pixel x1, y1, x2, y2. |
+| `POST /api/detect/video` | MP4 trong trường `file` | Thân `video/mp4`. Header `X-Video-Summary` chứa JSON gồm frames, counts, peaks, labels_vi, threshold, inference_ms. Header `X-Inference-Ms` ghi tổng thời gian dự đoán. |
 | `GET /docs` | Mở trực tiếp tại miền API | Swagger UI, thử endpoint. |
 
 Hai POST nhận header tùy chọn `X-Confidence` từ 0,01 đến 1, mặc định 0,25. Dùng dấu chấm khi gửi số trong HTTP.
+
+YOLO vẫn dùng các lớp COCO gốc làm khóa trong API. Ứng dụng dùng bảng tên tiếng Việt cho thống kê và Pillow với font Manrope để vẽ nhãn có dấu lên ảnh hoặc video. Trước khi gửi tệp, giao diện kiểm tra `/health` để chờ dịch vụ sẵn sàng khi Render Free khởi động lại.
 
 ```sh
 BASE=http://127.0.0.1:8080

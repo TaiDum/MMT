@@ -18,6 +18,7 @@ RUN python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
     && python -c "import av, cv2; av.Codec('libx264', 'w')"
 
 COPY backend/main.py backend/video.py ./
+COPY frontend/src/Manrope.ttf frontend/src/Manrope-OFL.txt ./
 ADD --checksum=sha256:f59b3d833e2ff32e194b5bb8e08d211dc7c5bdf144b90d2c8412c47ccfc83b36 --chmod=644 https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8n.pt ./yolov8n.pt
 
 USER 10001
