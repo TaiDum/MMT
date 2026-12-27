@@ -29,16 +29,6 @@ header h1 {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
-.student-id {
-  display: inline-block;
-  margin-inline-start: .55em;
-  color: var(--accent);
-  font-size: .56em;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .025em;
-  white-space: nowrap;
-}
 header > p:last-child { font-size: clamp(.95rem, 2.2vw, 1.08rem); font-weight: 500; }
 p { margin: 0; color: var(--muted); }
 .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
@@ -69,7 +59,6 @@ h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 750; letter-spacing: -.01
 @media (max-width: 640px) {
   main { margin-block: 24px; }
   .image-grid { grid-template-columns: 1fr; }
-  .student-id { display: block; margin: 6px 0 0; }
 }
 .confidence { display: grid; min-width: 185px; gap: 4px; font-size: .9rem; cursor: pointer; }
 .confidence span { display: flex; justify-content: space-between; gap: 14px; }
