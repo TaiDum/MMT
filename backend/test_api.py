@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from main import app, ORIGIN, MAX_FILE_BYTES, MAX_IMAGE_EDGE
+from main import app, ORIGIN, MAX_FILE_BYTES, MAX_IMAGE_EDGE, LABELS_VI
 
 SAMPLES = Path(__file__).resolve().parents[1] / "frontend" / "public"
 
@@ -38,6 +38,10 @@ def test_image(client):
     assert result["counts"]["bus"] >= 1
     assert result["threshold"] == 0.5 and result["inference_ms"] > 0
     assert all(d["confidence"] >= 0.5 and len(d["box"]) == 4 for d in result["detections"])
+    assert set(LABELS_VI) == set(app.state.model.names.values())
+    assert result["labels_vi"]["bus"] == "Xe buýt"
+    assert result["labels_vi"]["person"] == "Người"
+    assert all(d["label_vi"] == LABELS_VI[d["label"]] for d in result["detections"])
     assert base64.b64decode(result["annotated_image"].split(",")[1]).startswith(b"\xff\xd8")
     assert id(app.state.model) == model
 
@@ -105,3 +109,5 @@ def test_video(client):
     summary = json.loads(response.headers["x-video-summary"])
     assert summary["frames"] == 60 and summary["inference_ms"] > 0
     assert summary["counts"]["bus"] >= summary["peaks"]["bus"] >= 1
+    assert summary["labels_vi"]["bus"] == "Xe buýt"
+    assert set(summary["labels_vi"]) == set(summary["counts"])

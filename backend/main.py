@@ -5,15 +5,18 @@ import json
 import os
 from collections import Counter
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from io import BytesIO
+from pathlib import Path
 from threading import Lock
 from time import perf_counter
 from typing import TYPE_CHECKING
 
 import cv2
+import numpy as np
 from fastapi import FastAPI, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from PIL.Image import open as open_image
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
@@ -40,9 +43,98 @@ if MODEL_NAME not in ("yolov8n.pt", "yolov8s.pt"):
 model_lock = Lock()
 video_job = Lock()
 
+# Nhãn tiếng Việt tương ứng đủ 80 lớp COCO của YOLOv8.
+LABELS_VI = {
+    "person": "Người", "bicycle": "Xe đạp", "car": "Ô tô",
+    "motorcycle": "Xe máy", "airplane": "Máy bay", "bus": "Xe buýt",
+    "train": "Tàu hỏa", "truck": "Xe tải", "boat": "Thuyền",
+    "traffic light": "Đèn giao thông", "fire hydrant": "Trụ cứu hỏa",
+    "stop sign": "Biển dừng", "parking meter": "Máy tính phí đỗ xe",
+    "bench": "Ghế băng", "bird": "Chim", "cat": "Mèo", "dog": "Chó",
+    "horse": "Ngựa", "sheep": "Cừu", "cow": "Bò", "elephant": "Voi",
+    "bear": "Gấu", "zebra": "Ngựa vằn", "giraffe": "Hươu cao cổ",
+    "backpack": "Ba lô", "umbrella": "Ô (dù)", "handbag": "Túi xách",
+    "tie": "Cà vạt", "suitcase": "Va li", "frisbee": "Đĩa bay",
+    "skis": "Ván trượt tuyết", "snowboard": "Ván trượt tuyết đơn",
+    "sports ball": "Bóng thể thao", "kite": "Diều", "baseball bat": "Gậy bóng chày",
+    "baseball glove": "Găng bóng chày", "skateboard": "Ván trượt",
+    "surfboard": "Ván lướt sóng", "tennis racket": "Vợt tennis",
+    "bottle": "Chai", "wine glass": "Ly rượu", "cup": "Cốc", "fork": "Nĩa",
+    "knife": "Dao", "spoon": "Thìa", "bowl": "Bát", "banana": "Chuối",
+    "apple": "Táo", "sandwich": "Bánh mì kẹp", "orange": "Cam",
+    "broccoli": "Bông cải xanh", "carrot": "Cà rốt", "hot dog": "Bánh mì xúc xích",
+    "pizza": "Pizza", "donut": "Bánh donut", "cake": "Bánh ngọt",
+    "chair": "Ghế", "couch": "Ghế sofa", "potted plant": "Cây trồng chậu",
+    "bed": "Giường", "dining table": "Bàn ăn", "toilet": "Bồn cầu",
+    "tv": "Ti vi", "laptop": "Máy tính xách tay", "mouse": "Chuột máy tính",
+    "remote": "Điều khiển từ xa", "keyboard": "Bàn phím", "cell phone": "Điện thoại",
+    "microwave": "Lò vi sóng", "oven": "Lò nướng", "toaster": "Máy nướng bánh mì",
+    "sink": "Bồn rửa", "refrigerator": "Tủ lạnh", "book": "Sách",
+    "clock": "Đồng hồ", "vase": "Bình hoa", "scissors": "Kéo",
+    "teddy bear": "Gấu bông", "hair drier": "Máy sấy tóc", "toothbrush": "Bàn chải đánh răng",
+}
+
+BOX_COLORS = [
+    "#91e5ff", "#b5ed81", "#ffc46b", "#f6a9d0", "#bcb0ff", "#75e2ba",
+    "#ffa48b", "#e8e88a", "#70d6ff", "#ffb5db",
+]
+
+
+def vietnamese_label(label: str) -> str:
+    return LABELS_VI.get(label, label)
+
+
+@lru_cache(maxsize=32)
+def annotation_font(size: int):
+    # Docker sao chép font vào /app; chế độ Python trực tiếp dùng cùng font của frontend.
+    path = Path(__file__).with_name("Manrope.ttf")
+    if not path.is_file():
+        path = Path(__file__).resolve().parents[1] / "frontend" / "src" / "Manrope.ttf"
+    font = ImageFont.truetype(str(path), size)
+    font.set_variation_by_axes([650])
+    return font
+
+
+def annotate_result(result):
+    """Vẽ Unicode bằng Pillow rồi trả mảng BGR để mã hóa ảnh và video."""
+    image = Image.fromarray(cv2.cvtColor(result.orig_img, cv2.COLOR_BGR2RGB))
+    draw = ImageDraw.Draw(image)
+    width, height = image.size
+    font_size = min(34, max(12, round(max(width, height) / 45)))
+    line_width = max(2, round(max(width, height) / 450))
+    padding = max(2, font_size // 6)
+
+    for box in result.boxes:
+        class_id = int(box.cls.item())
+        color = BOX_COLORS[class_id % len(BOX_COLORS)]
+        x1, y1, x2, y2 = [round(v) for v in box.xyxy[0].tolist()]
+        x1, x2 = [min(width - 1, max(0, x)) for x in (x1, x2)]
+        y1, y2 = [min(height - 1, max(0, y)) for y in (y1, y2)]
+        draw.rectangle((x1, y1, x2, y2), outline=color, width=line_width)
+
+        label = f"{vietnamese_label(result.names[class_id])} {box.conf.item():.0%}"
+        size = font_size
+        font = annotation_font(size)
+        bounds = draw.textbbox((0, 0), label, font=font)
+        while bounds[2] - bounds[0] + 2 * padding > width and size > 8:
+            size -= 1
+            font = annotation_font(size)
+            bounds = draw.textbbox((0, 0), label, font=font)
+        label_width = bounds[2] - bounds[0] + 2 * padding
+        label_height = bounds[3] - bounds[1] + 2 * padding
+        left = min(x1, max(0, width - label_width))
+        top = max(0, y1 - label_height)
+        draw.rectangle((left, top, min(width - 1, left + label_width),
+                        min(height - 1, top + label_height)), fill=color)
+        draw.text((left + padding - bounds[0], top + padding - bounds[1]),
+                  label, fill="#122019", font=font)
+
+    return cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+
 
 class Detection(BaseModel):
     label: str
+    label_vi: str
     confidence: float
     box: tuple[float, float, float, float]
 
@@ -51,6 +143,7 @@ class ImageResult(BaseModel):
     detections: list[Detection]
     count: int
     counts: dict[str, int]
+    labels_vi: dict[str, str]
     threshold: float
     annotated_image: str
     inference_ms: float
@@ -119,18 +212,20 @@ def detect_image(model: YOLO, contents: bytes, confidence: float) -> ImageResult
     detections = [
         Detection(
             label=result.names[int(box.cls.item())],
+            label_vi=vietnamese_label(result.names[int(box.cls.item())]),
             confidence=round(box.conf.item(), 4),
             box=tuple(round(value, 1) for value in box.xyxy[0].tolist()),
         )
         for box in result.boxes
     ]
-    success, encoded = cv2.imencode(".jpg", result.plot(), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    success, encoded = cv2.imencode(".jpg", annotate_result(result), [cv2.IMWRITE_JPEG_QUALITY, 85])
     if not success:
         raise HTTPException(500, "Không tạo được ảnh kết quả.")
     image_base64 = base64.b64encode(encoded.tobytes()).decode("ascii")
     return ImageResult(
         detections=detections, count=len(detections), threshold=confidence,
         counts=dict(Counter(item.label for item in detections)),
+        labels_vi={item.label: item.label_vi for item in detections},
         annotated_image=f"data:image/jpeg;base64,{image_base64}",
         inference_ms=inference_ms,
     )
@@ -168,10 +263,11 @@ def detect_video(model: YOLO, contents: bytes, confidence: float):
             for label, n in by_label.items():
                 peaks[label] = max(peaks[label], n)
             frames += 1
-            return result.plot()
+            return annotate_result(result)
 
         video = render_video(contents, annotate)
         summary = {"frames": frames, "counts": dict(counts), "peaks": dict(peaks),
+                   "labels_vi": {label: vietnamese_label(label) for label in counts},
                    "threshold": confidence, "inference_ms": round(seconds * 1000, 1)}
         return video, summary
     finally:
